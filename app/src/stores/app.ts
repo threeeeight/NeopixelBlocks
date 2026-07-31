@@ -2,11 +2,21 @@ import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
 import { v4 as uuidv4 } from "uuid";
 import WSQueue from "../WSQueue";
+import {
+  shouldUseNativeTransport,
+  TauriWSQueue,
+  type DeviceTransport,
+} from "../TauriWSQueue";
 import type { FileExport } from "./fileExport";
 
 import chase from "./examples/chase.json";
 
-let wsQueue: WSQueue | null = null;
+let wsQueue: DeviceTransport | null = null;
+
+function createWsQueue(ip: string): DeviceTransport {
+  const url = `ws://${ip}/ws`;
+  return shouldUseNativeTransport() ? new TauriWSQueue(url) : new WSQueue(url);
+}
 
 // File interface - persisted data
 export interface File {
@@ -164,7 +174,7 @@ const useAppStore = create<AppState>()(
         init: () => {
           const ip = get().ip;
           if (ip) {
-            wsQueue = new WSQueue(`ws://${ip}/ws`);
+            wsQueue = createWsQueue(ip);
             get().doPing();
           }
           const oldPingIntervalId = get().pingIntervalId;
@@ -299,7 +309,12 @@ const useAppStore = create<AppState>()(
         // };
 
         reconnect: async () => {
-          const success = await wsQueue?.updateUrl(`ws://${get().ip}/ws`);
+          const ip = get().ip;
+          if (!ip) {
+            set({ connectionStatus: "disconnected" });
+            return;
+          }
+          const success = await wsQueue?.updateUrl(`ws://${ip}/ws`);
           if (success) {
             get().doPing();
           } else {
@@ -311,7 +326,11 @@ const useAppStore = create<AppState>()(
           set({ connectionStatus: "checking" });
           if (!wsQueue) {
             const ip = get().ip;
-            wsQueue = new WSQueue(`ws://${ip}/ws`);
+            if (!ip) {
+              set({ connectionStatus: "disconnected" });
+              return;
+            }
+            wsQueue = createWsQueue(ip);
           }
           const success = await wsQueue.ping();
           set({ connectionStatus: success ? "connected" : "disconnected" });
@@ -319,9 +338,12 @@ const useAppStore = create<AppState>()(
         queueSend: async (data) => {
           if (!wsQueue) {
             const ip = get().ip;
-            wsQueue = new WSQueue(`ws://${ip}/ws`);
+            if (!ip) {
+              throw new Error("No microcontroller IP address configured");
+            }
+            wsQueue = createWsQueue(ip);
           }
-          await wsQueue?.queueSend(data);
+          await wsQueue.queueSend(data);
         },
 
         // File management methods

@@ -259,7 +259,7 @@ class WSQueue {
    * Update the WebSocket URL and reconnect
    * Clears all pending commands and establishes a new connection
    */
-  public async updateUrl(newUrl: string) {
+  public async updateUrl(newUrl: string): Promise<boolean> {
     console.log(`Updating WebSocket URL from ${this.url} to ${newUrl}`);
 
     // Store new URL
@@ -282,7 +282,7 @@ class WSQueue {
     // Create new connection
     this.reconnecting = false;
     this.ws = new WebSocket(newUrl);
-    return new Promise((resolve) => {
+    return new Promise<boolean>((resolve) => {
       let settled = false;
 
       const timeout = setTimeout(() => {
