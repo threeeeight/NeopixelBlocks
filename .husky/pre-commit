@@ -1,0 +1,2 @@
+#!/bin/sh
+npm --prefix app run verify

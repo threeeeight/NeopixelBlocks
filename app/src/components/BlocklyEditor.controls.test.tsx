@@ -1,0 +1,156 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import BlocklyEditor from "./BlocklyEditor";
+
+const mocks = vi.hoisted(() => {
+  const workspace = {
+    addChangeListener: vi.fn(),
+    clear: vi.fn(),
+    dispose: vi.fn(),
+    getVariableMap: () => ({ getAllVariables: () => [] }),
+  };
+
+  const store = {
+    ip: "",
+    files: [],
+    exportFile: vi.fn(),
+    tabs: [],
+    activeTabId: null,
+    getActiveFile: vi.fn(),
+    updateFile: vi.fn(),
+    openTab: vi.fn(),
+    closeTab: vi.fn(),
+    setActiveTab: vi.fn(),
+    createFile: vi.fn(),
+    getFile: vi.fn(),
+    deleteFile: vi.fn(),
+    queueSend: vi.fn().mockResolvedValue(undefined),
+    connectionStatus: "connected",
+    reconnect: vi.fn(),
+    init: vi.fn(),
+    doPing: vi.fn(),
+    setShowPreview: vi.fn(),
+    resetSimulator: vi.fn(),
+    setSimulatorPixelColor: vi.fn(),
+    setSimulatorColor: vi.fn(),
+    simulatorShow: vi.fn(),
+    clearSimulator: vi.fn(),
+    simulatorRunRequested: 0,
+    simulatorStopRequested: 0,
+    clearSimulatorRunRequest: vi.fn(),
+    clearSimulatorStopRequest: vi.fn(),
+    run: vi.fn(),
+    stop: vi.fn(),
+    setSimulatorVariables: vi.fn(),
+    setShowSettings: vi.fn(),
+  };
+
+  return {
+    store,
+    workspace,
+    workspaceToCode: vi.fn(),
+    setUploadMode: vi.fn(),
+  };
+});
+
+vi.mock("../stores/app", () => ({
+  default: Object.assign(
+    (selector: (state: typeof mocks.store) => unknown) => selector(mocks.store),
+    { getState: () => mocks.store },
+  ),
+}));
+
+vi.mock("./blockly/Blockly", () => ({
+  default: {
+    inject: vi.fn(() => mocks.workspace),
+    serialization: {
+      workspaces: {
+        load: vi.fn(),
+        save: vi.fn(),
+      },
+    },
+  },
+}));
+
+vi.mock("./blockly/generator", () => ({
+  setUploadMode: mocks.setUploadMode,
+}));
+
+vi.mock("blockly/javascript", () => ({
+  javascriptGenerator: {
+    forBlock: {},
+    workspaceToCode: mocks.workspaceToCode,
+  },
+}));
+
+vi.mock("blockly/blocks", () => ({}));
+vi.mock("./blockly/toolbox", () => ({ default: "" }));
+vi.mock("./EditorTabBar", () => ({ default: () => null }));
+vi.mock("./FileBrowserDialog", () => ({ default: () => null }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+describe("BlocklyEditor controls", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.workspaceToCode.mockReturnValue("");
+    mocks.store.connectionStatus = "connected";
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("runs generated device code when Run is clicked", async () => {
+    mocks.workspaceToCode.mockReturnValue("await setPixelColor(1, 2, 3, 4);");
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "Run on device" }));
+
+    await waitFor(() => {
+      expect(mocks.store.queueSend).toHaveBeenCalledWith({
+        cmd: "setPixelColor",
+        index: 1,
+        r: 2,
+        g: 3,
+        b: 4,
+      });
+    });
+    expect(mocks.store.run).toHaveBeenCalledOnce();
+    expect(mocks.store.stop).toHaveBeenCalledOnce();
+  });
+
+  it("stops a running program when Stop is clicked", async () => {
+    vi.useFakeTimers();
+    mocks.workspaceToCode.mockReturnValue("await delay(1000);");
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "Run on device" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop code" }));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+
+    expect(mocks.store.stop).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Run on device" })).toBeTruthy();
+  });
+
+  it("uploads generated code and restores normal generation mode", async () => {
+    mocks.workspaceToCode.mockReturnValue("setPixelColor(0, 255, 0, 0);");
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "Upload code to device" }));
+
+    await waitFor(() => {
+      expect(mocks.store.queueSend).toHaveBeenCalledWith({
+        cmd: "saveJS",
+        code: "setPixelColor(0, 255, 0, 0);",
+      });
+    });
+    expect(mocks.setUploadMode).toHaveBeenNthCalledWith(1, true);
+    expect(mocks.setUploadMode).toHaveBeenLastCalledWith(false);
+  });
+});
