@@ -9,12 +9,19 @@ interface QueuedCommand {
   timeout?: number;
 }
 
+interface PendingRequest {
+  resolve: (response: JSONMessage) => void;
+  reject: (error: Error) => void;
+  timeout: number;
+}
+
 class WSQueue {
   private ws: WebSocket;
   private url: string;
   private sendQueue: QueuedCommand[] = [];
   private currentId: number = 1;
   private pendingAcks: Map<number, QueuedCommand> = new Map();
+  private pendingRequests: PendingRequest[] = [];
   private maxConcurrent: number;
   private commandTimeout: number;
   private reconnecting: boolean = false;
@@ -48,6 +55,14 @@ class WSQueue {
             pending.resolve();
           }
         }
+        // Configuration commands reply immediately without an ACK or command id.
+        else if (
+          data.status === "ok" &&
+          data.pin !== undefined &&
+          data.pixelCount !== undefined
+        ) {
+          this.resolveRequest(data);
+        }
         // Handle errors
         else if (data.status === "error" && data.id !== undefined) {
           const pending = this.pendingAcks.get(data.id);
@@ -56,6 +71,9 @@ class WSQueue {
             this.pendingAcks.delete(data.id);
             pending.reject(new Error(data.error || "Unknown error"));
           }
+        }
+        else if (data.status === "error") {
+          this.rejectRequest(new Error(data.error || "Unknown error"));
         }
       } catch (error) {
         console.error("Error parsing WebSocket message:", error);
@@ -82,6 +100,7 @@ class WSQueue {
       pending.reject(new Error("WebSocket disconnected"));
     });
     this.pendingAcks.clear();
+    this.rejectAllRequests(new Error("WebSocket disconnected"));
 
     // Optionally reject queued commands or keep them for reconnect
     // For now, we'll keep them and try to reconnect
@@ -115,6 +134,39 @@ class WSQueue {
         resolve,
         reject,
       });
+    });
+  }
+
+  /**
+   * Send a request whose firmware response is a JSON payload rather than an ACK.
+   * NeopixelCommander uses this format for getStripConfig and setStripConfig.
+   */
+  public request(msg: JSONMessage): Promise<JSONMessage> {
+    if (this.ws.readyState !== WebSocket.OPEN) {
+      return Promise.reject(new Error("WebSocket is not connected"));
+    }
+
+    return new Promise((resolve, reject) => {
+      const timeout = window.setTimeout(() => {
+        const index = this.pendingRequests.findIndex(
+          (request) => request.resolve === resolve,
+        );
+        if (index !== -1) this.pendingRequests.splice(index, 1);
+        reject(
+          new Error(
+            `Request ${msg.cmd || "unknown"} timed out after ${this.commandTimeout}ms`,
+          ),
+        );
+      }, this.commandTimeout);
+
+      this.pendingRequests.push({ resolve, reject, timeout });
+      try {
+        this.ws.send(JSON.stringify(msg));
+      } catch (error) {
+        const pending = this.pendingRequests.pop();
+        if (pending) clearTimeout(pending.timeout);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
     });
   }
 
@@ -159,6 +211,28 @@ class WSQueue {
         reject(error instanceof Error ? error : new Error(String(error)));
       }
     });
+  }
+
+  private resolveRequest(data: JSONMessage) {
+    const pending = this.pendingRequests.shift();
+    if (!pending) return;
+    clearTimeout(pending.timeout);
+    pending.resolve(data);
+  }
+
+  private rejectRequest(error: Error) {
+    const pending = this.pendingRequests.shift();
+    if (!pending) return;
+    clearTimeout(pending.timeout);
+    pending.reject(error);
+  }
+
+  private rejectAllRequests(error: Error) {
+    this.pendingRequests.forEach((pending) => {
+      clearTimeout(pending.timeout);
+      pending.reject(error);
+    });
+    this.pendingRequests = [];
   }
 
   /**
@@ -272,6 +346,7 @@ class WSQueue {
       pending.reject(new Error("Connection URL changed"));
     });
     this.pendingAcks.clear();
+    this.rejectAllRequests(new Error("Connection URL changed"));
 
     // Close old connection
     if (this.ws) {
@@ -314,6 +389,13 @@ class WSQueue {
               pending.resolve();
             }
           }
+          else if (
+            data.status === "ok" &&
+            data.pin !== undefined &&
+            data.pixelCount !== undefined
+          ) {
+            this.resolveRequest(data);
+          }
           // Handle errors
           else if (data.status === "error" && data.id !== undefined) {
             const pending = this.pendingAcks.get(data.id);
@@ -322,6 +404,9 @@ class WSQueue {
               this.pendingAcks.delete(data.id);
               pending.reject(new Error(data.error || "Unknown error"));
             }
+          }
+          else if (data.status === "error") {
+            this.rejectRequest(new Error(data.error || "Unknown error"));
           }
         } catch (error) {
           console.error("Error parsing WebSocket message:", error);

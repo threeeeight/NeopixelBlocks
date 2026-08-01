@@ -17,6 +17,10 @@ import {
   Select,
   MenuItem,
   FormControl,
+  InputLabel,
+  Alert,
+  Tab,
+  Tabs,
 } from "@mui/material";
 import { Add, Delete } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
@@ -36,7 +40,21 @@ const Settings: React.FC = () => {
   const addSimulatorLayout = useAppStore((state) => state.addSimulatorLayout);
   const updateSimulatorLayout = useAppStore((state) => state.updateSimulatorLayout);
   const removeSimulatorLayout = useAppStore((state) => state.removeSimulatorLayout);
+  const deviceStripConfig = useAppStore((state) => state.deviceStripConfig);
+  const deviceStripConfigStatus = useAppStore((state) => state.deviceStripConfigStatus);
+  const deviceStripConfigError = useAppStore((state) => state.deviceStripConfigError);
+  const fetchDeviceStripConfig = useAppStore((state) => state.fetchDeviceStripConfig);
+  const applyDeviceStripConfig = useAppStore((state) => state.applyDeviceStripConfig);
+  const syncActiveSimulatorLayoutToDevice = useAppStore(
+    (state) => state.syncActiveSimulatorLayoutToDevice,
+  );
   const { t } = useTranslation();
+  const [stripConfig, setStripConfig] = React.useState(deviceStripConfig);
+  const [tabValue, setTabValue] = React.useState(0);
+
+  React.useEffect(() => {
+    setStripConfig(deviceStripConfig);
+  }, [deviceStripConfig]);
 
   const handleAddLayout = () => {
     addSimulatorLayout({
@@ -46,28 +64,146 @@ const Settings: React.FC = () => {
     });
   };
 
+  const isSavingStripConfig = deviceStripConfigStatus === "saving";
+  const isLoadingStripConfig = deviceStripConfigStatus === "loading";
+
   return (
     <Dialog
       open={true}
       onClose={() => useAppStore.getState().setShowSettings(false)}
+      maxWidth="md"
+      fullWidth
     >
       <DialogTitle>{t("settings")}</DialogTitle>
       <DialogContent sx={{ paddingTop: 2, minWidth: 360 }}>
-        <TextField
-          label={t("ip_address")}
-          value={ip}
-          onChange={(e) => setIp(e.target.value)}
-          fullWidth
-          sx={{ mb: 3 }}
-        />
+        <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
+          <Tabs
+            value={tabValue}
+            onChange={(_, newValue: number) => setTabValue(newValue)}
+            aria-label="settings sections"
+          >
+            <Tab label="Connection" id="settings-tab-0" aria-controls="settings-panel-0" />
+            <Tab label="Device" id="settings-tab-1" aria-controls="settings-panel-1" />
+            <Tab label="Simulator" id="settings-tab-2" aria-controls="settings-panel-2" />
+          </Tabs>
+        </Box>
 
-        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-          Simulator layouts
-        </Typography>
-        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-          Choose which layout to use when simulating. You can add and edit layouts below.
-        </Typography>
-        <List dense sx={{ bgcolor: "action.hover", borderRadius: 1, mb: 2 }}>
+        {tabValue === 0 && (
+          <TextField
+            label={t("ip_address")}
+            value={ip}
+            onChange={(e) => setIp(e.target.value)}
+            fullWidth
+          />
+        )}
+
+        {tabValue === 1 && (
+          <>
+            <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+              Physical LED strip
+            </Typography>
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2 }}>
+              These settings are saved on the connected device. Applying them reinitializes and
+              clears the LED strip; sketch values are used only until the device has been
+              configured.
+            </Typography>
+            <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 1 }}>
+              <TextField
+                label="GPIO pin"
+                type="number"
+                size="small"
+                value={stripConfig.pin}
+                onChange={(e) =>
+                  setStripConfig((config) => ({ ...config, pin: Number(e.target.value) }))
+                }
+                inputProps={{ min: 0, max: 48 }}
+                sx={{ width: 110 }}
+              />
+              <TextField
+                label="Pixels"
+                type="number"
+                size="small"
+                value={stripConfig.pixelCount}
+                onChange={(e) =>
+                  setStripConfig((config) => ({
+                    ...config,
+                    pixelCount: Number(e.target.value),
+                  }))
+                }
+                inputProps={{ min: 1, max: 1024 }}
+                sx={{ width: 100 }}
+              />
+              <FormControl size="small" sx={{ minWidth: 120 }}>
+                <InputLabel id="color-order-label">Color order</InputLabel>
+                <Select
+                  labelId="color-order-label"
+                  label="Color order"
+                  value={stripConfig.colorOrder}
+                  onChange={(e) =>
+                    setStripConfig((config) => ({
+                      ...config,
+                      colorOrder: e.target.value as typeof config.colorOrder,
+                    }))
+                  }
+                >
+                  {["GRB", "RGB", "RBG", "GBR", "BRG", "BGR"].map((colorOrder) => (
+                    <MenuItem key={colorOrder} value={colorOrder}>
+                      {colorOrder}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+              Color order only affects physical LEDs. Most WS2812/NeoPixel strips use GRB.
+            </Typography>
+            <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 2 }}>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => void fetchDeviceStripConfig()}
+                disabled={isLoadingStripConfig || isSavingStripConfig}
+              >
+                {isLoadingStripConfig ? "Reading…" : "Read from device"}
+              </Button>
+              <Button
+                size="small"
+                variant="contained"
+                onClick={() => void applyDeviceStripConfig(stripConfig)}
+                disabled={isLoadingStripConfig || isSavingStripConfig}
+              >
+                {isSavingStripConfig ? "Applying…" : "Apply to device"}
+              </Button>
+              <Button
+                size="small"
+                onClick={syncActiveSimulatorLayoutToDevice}
+                disabled={deviceStripConfig.pixelCount > 512}
+              >
+                Match active simulator layout
+              </Button>
+            </Box>
+            {deviceStripConfig.pixelCount > 512 && (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                Simulator layouts support up to 512 pixels; the device supports up to 1024.
+              </Alert>
+            )}
+            {deviceStripConfigStatus === "error" && deviceStripConfigError && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {deviceStripConfigError}
+              </Alert>
+            )}
+          </>
+        )}
+
+        {tabValue === 2 && (
+          <>
+            <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+              Simulator layouts
+            </Typography>
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+              Choose which layout to use when simulating. You can add and edit layouts below.
+            </Typography>
+            <List dense sx={{ bgcolor: "action.hover", borderRadius: 1, mb: 2 }}>
           {simulatorLayouts.map((layout) => (
             <ListItem
               key={layout.id}
@@ -129,15 +265,17 @@ const Settings: React.FC = () => {
               />
             </ListItem>
           ))}
-        </List>
-        <Button
-          size="small"
-          startIcon={<Add />}
-          onClick={handleAddLayout}
-          variant="outlined"
-        >
-          Add layout
-        </Button>
+            </List>
+            <Button
+              size="small"
+              startIcon={<Add />}
+              onClick={handleAddLayout}
+              variant="outlined"
+            >
+              Add layout
+            </Button>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

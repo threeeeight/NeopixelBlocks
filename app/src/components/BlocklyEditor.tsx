@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import Blockly from "./blockly/Blockly";
+import Blockly, {
+  ensurePixelCountVariables,
+  PIXEL_COUNT_VARIABLES,
+} from "./blockly/Blockly";
 import "./blockly/generator";
-import { setUploadMode } from "./blockly/generator";
+import {
+  prependPixelCountVariables,
+  setUploadMode,
+} from "./blockly/generator";
 import { javascriptGenerator } from "blockly/javascript";
 import "blockly/blocks";
 import toolboxXmlString from "./blockly/toolbox";
@@ -10,12 +16,15 @@ import {
   Box,
   Chip,
   Button,
+  IconButton,
   Tooltip,
+  Typography,
 } from "@mui/material";
 import {
   PlayArrow,
   Stop,
   Circle,
+  Settings,
   UploadFile,
   PlayCircleOutline,
 } from "@mui/icons-material";
@@ -24,6 +33,26 @@ import { useTranslation } from "react-i18next";
 import { downloadJSON } from "../utils/download";
 import FileBrowserDialog from "./FileBrowserDialog";
 import EditorTabBar from "./EditorTabBar";
+
+const updateBuiltInPixelVariableAssignments = (
+  workspace: Blockly.WorkspaceSvg,
+) => {
+  workspace.getAllBlocks(false).forEach((block) => {
+    if (block.type !== "variables_set" && block.type !== "math_change") return;
+
+    const variable = workspace.getVariableById(block.getFieldValue("VAR"));
+    const isBuiltIn = variable
+      ? PIXEL_COUNT_VARIABLES.includes(
+          variable.getName() as (typeof PIXEL_COUNT_VARIABLES)[number],
+        )
+      : false;
+    block.setWarningText(
+      isBuiltIn
+        ? `${variable?.getName()} is set automatically; assignments are ignored.`
+        : null,
+    );
+  });
+};
 
 const BlocklyEditor = () => {
   const { t } = useTranslation();
@@ -51,6 +80,7 @@ const BlocklyEditor = () => {
   const queueSend = useAppStore((state) => state.queueSend);
   const connectionStatus = useAppStore((state) => state.connectionStatus);
   const reconnect = useAppStore((state) => state.reconnect);
+  const setShowSettings = useAppStore((state) => state.setShowSettings);
   const init = useAppStore((state) => state.init);
   const doPing = useAppStore((state) => state.doPing);
   const setShowPreview = useAppStore((state) => state.setShowPreview);
@@ -66,6 +96,10 @@ const BlocklyEditor = () => {
   const run = useAppStore((state) => state.run);
   const stop = useAppStore((state) => state.stop);
   const setSimulatorVariables = useAppStore((state) => state.setSimulatorVariables);
+  const deviceStripConfig = useAppStore((state) => state.deviceStripConfig);
+  const getActiveSimulatorLayout = useAppStore(
+    (state) => state.getActiveSimulatorLayout,
+  );
 
   const handleSimulateRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -82,9 +116,14 @@ const BlocklyEditor = () => {
         },
         // trashcan: true,
       });
+        ensurePixelCountVariables(workspace.current);
+        updateBuiltInPixelVariableAssignments(workspace.current);
 
       // Add change listener to auto-save
       workspace.current.addChangeListener(() => {
+          if (workspace.current) {
+            updateBuiltInPixelVariableAssignments(workspace.current);
+          }
         const activeFile = getActiveFile();
         if (activeFile && workspace.current) {
           const state = Blockly.serialization.workspaces.save(
@@ -133,6 +172,8 @@ const BlocklyEditor = () => {
           workspace.current,
         );
       }
+      ensurePixelCountVariables(workspace.current);
+      updateBuiltInPixelVariableAssignments(workspace.current);
     } catch (error) {
       console.error("Error loading workspace:", error);
     }
@@ -149,7 +190,10 @@ const BlocklyEditor = () => {
       setIsRunning(true);
       run();
 
-      const code = javascriptGenerator.workspaceToCode(workspace.current!);
+      const code = prependPixelCountVariables(
+        javascriptGenerator.workspaceToCode(workspace.current!),
+        deviceStripConfig.pixelCount,
+      );
       console.log(code);
 
       // Non-blocking delay that checks for stop
@@ -243,7 +287,10 @@ const BlocklyEditor = () => {
       resetSimulator();
       setShowPreview(true);
 
-      const code = javascriptGenerator.workspaceToCode(workspace.current!);
+      const code = prependPixelCountVariables(
+        javascriptGenerator.workspaceToCode(workspace.current!),
+        getActiveSimulatorLayout()?.pixelCount ?? 64,
+      );
 
       // Collect all variable names: from Blockly workspace and from generated code (e.g. loop vars)
       const varNamesFromWorkspace =
@@ -373,7 +420,10 @@ const BlocklyEditor = () => {
       // Enable upload mode for synchronous code generation
       setUploadMode(true);
 
-      const code = javascriptGenerator.workspaceToCode(workspace.current!);
+      const code = prependPixelCountVariables(
+        javascriptGenerator.workspaceToCode(workspace.current!),
+        deviceStripConfig.pixelCount,
+      );
       console.log("Upload code:", code);
 
       // Send the code to the device - the code is now synchronous
@@ -548,16 +598,9 @@ const BlocklyEditor = () => {
         </Box>
         <Box flex={1} />
         <Box display={"flex"} alignItems="center" gap={2}>
-          {ip != "" && (
-            <span onClick={() => useAppStore.getState().setShowSettings(true)}>
-              {ip}
-            </span>
-          )}
-          {ip === "" && (
-            <span onClick={() => useAppStore.getState().setShowSettings(true)}>
-              click to set ip
-            </span>
-          )}
+          <Typography variant="body2" color="text.secondary">
+            {ip || "No IP address configured"}
+          </Typography>
           <Chip
             icon={<Circle sx={{ fontSize: 12 }} />}
             label={connectionStatus}
@@ -569,6 +612,15 @@ const BlocklyEditor = () => {
               {t("reconnect")}
             </Button>
           )}
+          <Tooltip title="Settings">
+            <IconButton
+              aria-label="Open settings"
+              onClick={() => setShowSettings(true)}
+              size="small"
+            >
+              <Settings />
+            </IconButton>
+          </Tooltip>
         </Box>
       </Box>
 

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "neopixel-blocks",
-  "version": "0.1.0",
+  "version": "../package.json",
   "identifier": "com.thomasgeissl.neopixel-blocks",
   "build": {
     "frontendDist": "../dist",
@@ -34,7 +34,6 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "signingIdentity": null,
       "hardenedRuntime": true,
       "entitlements": "./Entitlements.plist"
     },

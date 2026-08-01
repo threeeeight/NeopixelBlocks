@@ -43,6 +43,60 @@ export interface SimulatorLayoutConfig {
   pixelCount: number;
 }
 
+export const COLOR_ORDERS = ["RGB", "RBG", "GRB", "GBR", "BRG", "BGR"] as const;
+export type ColorOrder = (typeof COLOR_ORDERS)[number];
+
+export interface StripConfig {
+  pin: number;
+  pixelCount: number;
+  colorOrder: ColorOrder;
+}
+
+const DEFAULT_STRIP_CONFIG: StripConfig = {
+  pin: 2,
+  pixelCount: 64,
+  colorOrder: "GRB",
+};
+
+export function isColorOrder(value: unknown): value is ColorOrder {
+  return typeof value === "string" && COLOR_ORDERS.includes(value as ColorOrder);
+}
+
+export function validateStripConfig(config: StripConfig): string | null {
+  if (!Number.isInteger(config.pin) || config.pin < 0 || config.pin > 48) {
+    return "Pin must be an integer from 0 to 48.";
+  }
+  if (
+    !Number.isInteger(config.pixelCount) ||
+    config.pixelCount < 1 ||
+    config.pixelCount > 1024
+  ) {
+    return "Pixel count must be an integer from 1 to 1024.";
+  }
+  if (!isColorOrder(config.colorOrder)) {
+    return "Color order must be a supported RGB permutation.";
+  }
+  return null;
+}
+
+function parseStripConfig(value: Record<string, unknown>): StripConfig {
+  const { pin, pixelCount, colorOrder } = value;
+  if (
+    typeof pin !== "number" ||
+    !Number.isInteger(pin) ||
+    pin < 0 ||
+    pin > 48 ||
+    typeof pixelCount !== "number" ||
+    !Number.isInteger(pixelCount) ||
+    pixelCount < 1 ||
+    pixelCount > 1024 ||
+    !isColorOrder(colorOrder)
+  ) {
+    throw new Error("The device returned an invalid strip configuration");
+  }
+  return { pin, pixelCount, colorOrder };
+}
+
 // Store shape with both state and actions
 export type AppState = {
   ip: string | null;
@@ -66,6 +120,9 @@ export type AppState = {
   simulatorLedsPending: Array<{ r: number; g: number; b: number }>;
   simulatorVariables: Record<string, unknown>;
   setSimulatorVariables: (v: Record<string, unknown>) => void;
+  deviceStripConfig: StripConfig;
+  deviceStripConfigStatus: "idle" | "loading" | "saving" | "error";
+  deviceStripConfigError: string | null;
 
   init: () => void;
   setIp: (ip: string | null) => void;
@@ -86,6 +143,7 @@ export type AppState = {
   requestSimulatorStop: () => void;
   clearSimulatorRunRequest: () => void;
   clearSimulatorStopRequest: () => void;
+  syncActiveSimulatorLayoutToDevice: () => void;
   toggleShowSettings: () => void;
   toggleShowSchool: () => void;
   setIsExecuting: (executing: boolean) => void;
@@ -100,6 +158,8 @@ export type AppState = {
 
   doPing: () => void;
   queueSend: (data: any) => void;
+  fetchDeviceStripConfig: () => Promise<void>;
+  applyDeviceStripConfig: (config: StripConfig) => Promise<boolean>;
 
   // File management
   createFile: (name: string, initialContent?: any) => string; // Returns file ID
@@ -170,6 +230,9 @@ const useAppStore = create<AppState>()(
           .map(() => ({ r: 0, g: 0, b: 0 })),
         simulatorVariables: {},
         setSimulatorVariables: (v) => set({ simulatorVariables: v }),
+        deviceStripConfig: DEFAULT_STRIP_CONFIG,
+        deviceStripConfigStatus: "idle",
+        deviceStripConfigError: null,
 
         init: () => {
           const ip = get().ip;
@@ -286,6 +349,13 @@ const useAppStore = create<AppState>()(
         requestSimulatorStop: () => set((s) => ({ simulatorStopRequested: s.simulatorStopRequested + 1 })),
         clearSimulatorRunRequest: () => set({ simulatorRunRequested: 0 }),
         clearSimulatorStopRequest: () => set({ simulatorStopRequested: 0 }),
+        syncActiveSimulatorLayoutToDevice: () => {
+          const activeLayout = get().getActiveSimulatorLayout();
+          if (!activeLayout) return;
+          get().updateSimulatorLayout(activeLayout.id, {
+            pixelCount: Math.min(512, get().deviceStripConfig.pixelCount),
+          });
+        },
         toggleShowSettings: () => set({ showSettings: !get().showSettings }),
         toggleShowSchool: () => set({ showSchool: !get().showSchool }),
         setIsExecuting: (executing) => set({ isExecuting: executing }),
@@ -344,6 +414,73 @@ const useAppStore = create<AppState>()(
             wsQueue = createWsQueue(ip);
           }
           await wsQueue.queueSend(data);
+        },
+        fetchDeviceStripConfig: async () => {
+          if (!wsQueue) {
+            const ip = get().ip;
+            if (!ip) {
+              set({
+                deviceStripConfigStatus: "error",
+                deviceStripConfigError: "Set the device IP address first",
+              });
+              return;
+            }
+            wsQueue = createWsQueue(ip);
+          }
+          set({ deviceStripConfigStatus: "loading", deviceStripConfigError: null });
+          try {
+            const response = await wsQueue.request({ cmd: "getStripConfig" });
+            set({
+              deviceStripConfig: parseStripConfig(response),
+              deviceStripConfigStatus: "idle",
+            });
+          } catch (error) {
+            set({
+              deviceStripConfigStatus: "error",
+              deviceStripConfigError:
+                error instanceof Error ? error.message : "Could not read strip configuration",
+            });
+          }
+        },
+        applyDeviceStripConfig: async (config) => {
+          const validationError = validateStripConfig(config);
+          if (validationError) {
+            set({
+              deviceStripConfigStatus: "error",
+              deviceStripConfigError: validationError,
+            });
+            return false;
+          }
+          if (!wsQueue) {
+            const ip = get().ip;
+            if (!ip) {
+              set({
+                deviceStripConfigStatus: "error",
+                deviceStripConfigError: "Set the device IP address first",
+              });
+              return false;
+            }
+            wsQueue = createWsQueue(ip);
+          }
+          set({ deviceStripConfigStatus: "saving", deviceStripConfigError: null });
+          try {
+            const response = await wsQueue.request({
+              cmd: "setStripConfig",
+              ...config,
+            });
+            set({
+              deviceStripConfig: parseStripConfig(response),
+              deviceStripConfigStatus: "idle",
+            });
+            return true;
+          } catch (error) {
+            set({
+              deviceStripConfigStatus: "error",
+              deviceStripConfigError:
+                error instanceof Error ? error.message : "Could not apply strip configuration",
+            });
+            return false;
+          }
         },
 
         // File management methods

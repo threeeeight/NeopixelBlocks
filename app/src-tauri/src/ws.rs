@@ -42,6 +42,10 @@ enum Action {
         payload: Value,
         reply: oneshot::Sender<Result<(), String>>,
     },
+    Request {
+        payload: Value,
+        reply: oneshot::Sender<Result<Value, String>>,
+    },
     CancelCommand {
         id: u64,
     },
@@ -53,6 +57,10 @@ enum Action {
 
 struct PendingCommand {
     reply: oneshot::Sender<Result<(), String>>,
+}
+
+struct PendingRequest {
+    reply: oneshot::Sender<Result<Value, String>>,
 }
 
 pub async fn connect(url: String, state: tauri::State<'_, WsState>) -> Result<(), String> {
@@ -98,6 +106,25 @@ pub async fn send(payload: Value, state: tauri::State<'_, WsState>) -> Result<()
     }
 }
 
+pub async fn request(payload: Value, state: tauri::State<'_, WsState>) -> Result<Value, String> {
+    let (reply_sender, reply_receiver) = oneshot::channel();
+    let sender = get_sender(&state).await?;
+
+    sender
+        .send(Action::Request {
+            payload,
+            reply: reply_sender,
+        })
+        .await
+        .map_err(|_| "WebSocket connection is closed".to_string())?;
+
+    match timeout(COMMAND_TIMEOUT, reply_receiver).await {
+        Ok(Ok(result)) => result,
+        Ok(Err(_)) => Err("WebSocket connection is closed".to_string()),
+        Err(_) => Err("Request timed out after 5000ms".to_string()),
+    }
+}
+
 pub async fn ping(state: tauri::State<'_, WsState>) -> Result<bool, String> {
     let (reply_sender, reply_receiver) = oneshot::channel();
     let sender = get_sender(&state).await?;
@@ -140,6 +167,7 @@ where
     let (mut writer, mut reader) = stream.split();
     let mut queued_actions = VecDeque::new();
     let mut pending_commands = HashMap::new();
+    let mut pending_requests = VecDeque::new();
     let mut pending_pings = Vec::new();
 
     loop {
@@ -174,6 +202,33 @@ where
                     if writer.send(Message::Text(message.into())).await.is_err() {
                         fail_pending(
                             &mut pending_commands,
+                            &mut pending_requests,
+                            &mut queued_actions,
+                            &mut pending_pings,
+                        );
+                        return;
+                    }
+                }
+                Action::Request { payload, reply } => {
+                    let Some(_) = payload.as_object() else {
+                        let _ =
+                            reply.send(Err("WebSocket requests must be JSON objects".to_string()));
+                        continue;
+                    };
+                    let message = match serde_json::to_string(&payload) {
+                        Ok(message) => message,
+                        Err(error) => {
+                            let _ =
+                                reply.send(Err(format!("Could not serialize request: {error}")));
+                            continue;
+                        }
+                    };
+
+                    pending_requests.push_back(PendingRequest { reply });
+                    if writer.send(Message::Text(message.into())).await.is_err() {
+                        fail_pending(
+                            &mut pending_commands,
+                            &mut pending_requests,
                             &mut queued_actions,
                             &mut pending_pings,
                         );
@@ -185,6 +240,7 @@ where
                         let _ = reply.send(false);
                         fail_pending(
                             &mut pending_commands,
+                            &mut pending_requests,
                             &mut queued_actions,
                             &mut pending_pings,
                         );
@@ -199,6 +255,7 @@ where
                     let _ = writer.send(Message::Close(None)).await;
                     fail_pending(
                         &mut pending_commands,
+                        &mut pending_requests,
                         &mut queued_actions,
                         &mut pending_pings,
                     );
@@ -212,7 +269,12 @@ where
                 Some(action) => queued_actions.push_back(action),
                 None => {
                     let _ = writer.send(Message::Close(None)).await;
-                    fail_pending(&mut pending_commands, &mut queued_actions, &mut pending_pings);
+                    fail_pending(
+                        &mut pending_commands,
+                        &mut pending_requests,
+                        &mut queued_actions,
+                        &mut pending_pings,
+                    );
                     return;
                 }
             },
@@ -220,10 +282,16 @@ where
                 Some(Ok(Message::Text(text))) => handle_message(
                     &text,
                     &mut pending_commands,
+                    &mut pending_requests,
                     &mut pending_pings,
                 ),
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => {
-                    fail_pending(&mut pending_commands, &mut queued_actions, &mut pending_pings);
+                    fail_pending(
+                        &mut pending_commands,
+                        &mut pending_requests,
+                        &mut queued_actions,
+                        &mut pending_pings,
+                    );
                     return;
                 }
                 _ => {}
@@ -235,6 +303,7 @@ where
 fn handle_message(
     text: &str,
     pending_commands: &mut HashMap<u64, PendingCommand>,
+    pending_requests: &mut VecDeque<PendingRequest>,
     pending_pings: &mut Vec<oneshot::Sender<bool>>,
 ) {
     let Ok(message) = serde_json::from_str::<Value>(text) else {
@@ -250,6 +319,10 @@ fn handle_message(
             if let Some(command) = pending_commands.remove(&id) {
                 let _ = command.reply.send(Ok(()));
             }
+        } else if message.get("pin").is_some() && message.get("pixelCount").is_some() {
+            if let Some(request) = pending_requests.pop_front() {
+                let _ = request.reply.send(Ok(message));
+            }
         }
     } else if message.get("status").and_then(Value::as_str) == Some("error") {
         if let Some(id) = message.get("id").and_then(Value::as_u64) {
@@ -261,12 +334,20 @@ fn handle_message(
                     .to_string();
                 let _ = command.reply.send(Err(error));
             }
+        } else if let Some(request) = pending_requests.pop_front() {
+            let error = message
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("Unknown error")
+                .to_string();
+            let _ = request.reply.send(Err(error));
         }
     }
 }
 
 fn fail_pending(
     pending_commands: &mut HashMap<u64, PendingCommand>,
+    pending_requests: &mut VecDeque<PendingRequest>,
     queued_actions: &mut VecDeque<Action>,
     pending_pings: &mut Vec<oneshot::Sender<bool>>,
 ) {
@@ -275,9 +356,17 @@ fn fail_pending(
             .reply
             .send(Err("WebSocket disconnected".to_string()));
     }
+    for request in pending_requests.drain(..) {
+        let _ = request
+            .reply
+            .send(Err("WebSocket disconnected".to_string()));
+    }
     for action in queued_actions.drain(..) {
         match action {
             Action::Command { reply, .. } => {
+                let _ = reply.send(Err("WebSocket disconnected".to_string()));
+            }
+            Action::Request { reply, .. } => {
                 let _ = reply.send(Err("WebSocket disconnected".to_string()));
             }
             Action::Ping { reply } => {

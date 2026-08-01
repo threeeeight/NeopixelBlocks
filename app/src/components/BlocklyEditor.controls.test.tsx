@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
     addChangeListener: vi.fn(),
     clear: vi.fn(),
     dispose: vi.fn(),
+    getAllBlocks: () => [],
     getVariableMap: () => ({ getAllVariables: () => [] }),
   };
 
@@ -43,6 +44,13 @@ const mocks = vi.hoisted(() => {
     stop: vi.fn(),
     setSimulatorVariables: vi.fn(),
     setShowSettings: vi.fn(),
+    deviceStripConfig: { pin: 2, pixelCount: 64, colorOrder: "GRB" as const },
+    getActiveSimulatorLayout: vi.fn(() => ({
+      id: "layout",
+      name: "Layout",
+      type: "line" as const,
+      pixelCount: 64,
+    })),
   };
 
   return {
@@ -50,6 +58,8 @@ const mocks = vi.hoisted(() => {
     workspace,
     workspaceToCode: vi.fn(),
     setUploadMode: vi.fn(),
+    prependPixelCountVariables: vi.fn((code: string) => code),
+    ensurePixelCountVariables: vi.fn(),
   };
 });
 
@@ -70,10 +80,16 @@ vi.mock("./blockly/Blockly", () => ({
       },
     },
   },
+  ensurePixelCountVariables: mocks.ensurePixelCountVariables,
+  PIXEL_COUNT_VARIABLES: [
+    "number_of_pixels",
+    "number_of_pixels_minus_one",
+  ],
 }));
 
 vi.mock("./blockly/generator", () => ({
   setUploadMode: mocks.setUploadMode,
+  prependPixelCountVariables: mocks.prependPixelCountVariables,
 }));
 
 vi.mock("blockly/javascript", () => ({
@@ -120,6 +136,10 @@ describe("BlocklyEditor controls", () => {
     });
     expect(mocks.store.run).toHaveBeenCalledOnce();
     expect(mocks.store.stop).toHaveBeenCalledOnce();
+    expect(mocks.prependPixelCountVariables).toHaveBeenCalledWith(
+      "await setPixelColor(1, 2, 3, 4);",
+      64,
+    );
   });
 
   it("stops a running program when Stop is clicked", async () => {
@@ -152,5 +172,26 @@ describe("BlocklyEditor controls", () => {
     });
     expect(mocks.setUploadMode).toHaveBeenNthCalledWith(1, true);
     expect(mocks.setUploadMode).toHaveBeenLastCalledWith(false);
+    expect(mocks.prependPixelCountVariables).toHaveBeenCalledWith(
+      "setPixelColor(0, 255, 0, 0);",
+      64,
+    );
+  });
+
+  it("opens settings from the settings cog", () => {
+    render(<BlocklyEditor />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+
+    expect(mocks.store.setShowSettings).toHaveBeenCalledWith(true);
+  });
+
+  it("shows the connection information without making it a settings control", () => {
+    mocks.store.ip = "";
+
+    render(<BlocklyEditor />);
+
+    expect(screen.getByText("No IP address configured")).toBeTruthy();
+    expect(screen.queryByText("click to set ip")).toBeNull();
   });
 });

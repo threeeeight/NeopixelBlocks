@@ -1,5 +1,17 @@
 import * as Blockly from "blockly";
 
+export const PIXEL_COUNT_VARIABLES = [
+  "number_of_pixels",
+  "number_of_pixels_minus_one",
+] as const;
+
+export function ensurePixelCountVariables(workspace: Blockly.Workspace) {
+  PIXEL_COUNT_VARIABLES.forEach((name) => {
+    if (!workspace.getVariable(name)) {
+      workspace.createVariable(name);
+    }
+  });
+}
 
 // Define Blockly blocks
 Blockly.Blocks["neopixel_program"] = {

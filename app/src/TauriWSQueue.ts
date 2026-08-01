@@ -3,6 +3,7 @@ import { isTauri } from "./utils/isTauri";
 export interface DeviceTransport {
   updateUrl(newUrl: string): Promise<boolean>;
   queueSend(message: Record<string, unknown>): Promise<void> | void;
+  request(message: Record<string, unknown>): Promise<Record<string, unknown>>;
   ping(): Promise<boolean>;
   close(): Promise<void> | void;
 }
@@ -53,6 +54,13 @@ export class TauriWSQueue implements DeviceTransport {
       throw new Error(`WebSocket is not connected to ${this.url}`);
     }
     await invoke<void>("ws_send", { payload: message });
+  }
+
+  public async request(message: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!(await this.ensureConnected())) {
+      throw new Error(`WebSocket is not connected to ${this.url}`);
+    }
+    return invoke<Record<string, unknown>>("ws_request", { payload: message });
   }
 
   public async ping(): Promise<boolean> {

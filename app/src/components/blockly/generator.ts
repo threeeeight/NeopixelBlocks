@@ -1,4 +1,4 @@
-import Blockly from "./Blockly";
+import Blockly, { PIXEL_COUNT_VARIABLES } from "./Blockly";
 import { javascriptGenerator, Order } from "blockly/javascript";
 
 // Track generation mode
@@ -7,6 +7,48 @@ let isUploadMode = false;
 export function setUploadMode(enabled: boolean) {
   isUploadMode = enabled;
 }
+
+export function prependPixelCountVariables(code: string, pixelCount: number) {
+  const count = Number.isInteger(pixelCount) && pixelCount > 0 ? pixelCount : 64;
+  const [pixelCountName, lastPixelIndexName] = PIXEL_COUNT_VARIABLES;
+  return `var ${pixelCountName} = ${count};\nvar ${lastPixelIndexName} = ${count - 1};\n${code}`;
+}
+
+function isBuiltInPixelVariable(block: Blockly.Block) {
+  const variable = block.workspace.getVariableById(block.getFieldValue("VAR"));
+  return variable
+    ? PIXEL_COUNT_VARIABLES.includes(
+        variable.getName() as (typeof PIXEL_COUNT_VARIABLES)[number],
+      )
+    : false;
+}
+
+const standardVariableSetGenerator = (javascriptGenerator as any).forBlock[
+  "variables_set"
+];
+const standardVariableChangeGenerator = (javascriptGenerator as any).forBlock[
+  "math_change"
+];
+
+(javascriptGenerator as any).forBlock["variables_set"] = function (
+  block: Blockly.Block,
+  generator: typeof javascriptGenerator,
+) {
+  if (isBuiltInPixelVariable(block)) {
+    return "// Built-in pixel variables are read-only.\n";
+  }
+  return standardVariableSetGenerator(block, generator);
+};
+
+(javascriptGenerator as any).forBlock["math_change"] = function (
+  block: Blockly.Block,
+  generator: typeof javascriptGenerator,
+) {
+  if (isBuiltInPixelVariable(block)) {
+    return "// Built-in pixel variables are read-only.\n";
+  }
+  return standardVariableChangeGenerator(block, generator);
+};
 
 // Define code generators
 (javascriptGenerator as any).forBlock["neopixel_program"] = function (

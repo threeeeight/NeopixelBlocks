@@ -1,7 +1,7 @@
 {
   "name": "app",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "install:safe": "NODE_OPTIONS=--max-old-space-size=4096 npm install",
@@ -15,15 +15,15 @@
     "preview": "vite preview",
     "serve": "npm run build && npx http-serve dist -p 80",
     "tauri": "tauri",
-    "tauri:dev": "npx tauri dev",
-    "tauri:build": "npx tauri build",
-    "tauri:build:release": "npm run tauri:build && sh scripts/resign-macos.sh",
-    "tauri:android:init": "npx tauri android init",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "version:sync": "node scripts/sync-version.mjs",
+    "version": "node scripts/sync-version.mjs && git add src-tauri/Cargo.toml src-tauri/Cargo.lock",
+    "tauri:android:init": "tauri android init",
     "tauri:android:build": "tauri android build",
     "tauri:ios:check": "node -e \"try{require('child_process').execSync('which pod',{stdio:'pipe'});}catch(e){console.error('\\nCocoaPods (pod) is required for Tauri iOS. Install it first:\\n  brew install cocoapods\\nor\\n  sudo gem install cocoapods\\n');process.exit(1);}\"",
-    "tauri:ios:init": "npm run tauri:ios:check && npx tauri ios init",
-    "tauri:ios:build": "npx tauri ios build",
-    "notarize": "sh scripts/notarize.sh"
+    "tauri:ios:init": "npm run tauri:ios:check && tauri ios init",
+    "tauri:ios:build": "tauri ios build"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

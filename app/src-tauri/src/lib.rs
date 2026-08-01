@@ -19,6 +19,14 @@ async fn ws_send(payload: Value, state: tauri::State<'_, ws::WsState>) -> Result
 }
 
 #[tauri::command]
+async fn ws_request(
+    payload: Value,
+    state: tauri::State<'_, ws::WsState>,
+) -> Result<Value, String> {
+    ws::request(payload, state).await
+}
+
+#[tauri::command]
 async fn ws_ping(state: tauri::State<'_, ws::WsState>) -> Result<bool, String> {
     ws::ping(state).await
 }
@@ -31,6 +39,7 @@ pub fn run() {
             ws_connect,
             ws_disconnect,
             ws_send,
+            ws_request,
             ws_ping
         ])
         .setup(|app| {
