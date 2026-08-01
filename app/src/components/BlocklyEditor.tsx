@@ -114,6 +114,16 @@ const BlocklyEditor = () => {
           colour: "#ccc",
           snap: true,
         },
+        move: {
+          drag: true,
+          scrollbars: true,
+          wheel: false,
+        },
+        zoom: {
+          pinch: true,
+          startScale: 1,
+          wheel: true,
+        },
         // trashcan: true,
       });
         ensurePixelCountVariables(workspace.current);
@@ -174,6 +184,8 @@ const BlocklyEditor = () => {
       }
       ensurePixelCountVariables(workspace.current);
       updateBuiltInPixelVariableAssignments(workspace.current);
+      workspace.current.setScale(1);
+      workspace.current.scroll(0, 0);
     } catch (error) {
       console.error("Error loading workspace:", error);
     }
@@ -656,7 +668,16 @@ const BlocklyEditor = () => {
         onDeleteFile={handleDeleteFile}
       />
 
-      <Box ref={blocklyDiv} flex={1} style={{ minHeight: 0 }} />
+      <Box
+        ref={blocklyDiv}
+        flex={1}
+        style={{ minHeight: 0 }}
+        sx={{
+          "& .blocklyScrollbarHorizontal, & .blocklyScrollbarVertical": {
+            display: "none",
+          },
+        }}
+      />
     </Box>
   );
 };

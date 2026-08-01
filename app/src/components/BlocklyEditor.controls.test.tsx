@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => {
     dispose: vi.fn(),
     getAllBlocks: () => [],
     getVariableMap: () => ({ getAllVariables: () => [] }),
+    scroll: vi.fn(),
+    setScale: vi.fn(),
   };
+  const inject = vi.fn(() => workspace);
 
   const store = {
     ip: "",
@@ -56,6 +59,7 @@ const mocks = vi.hoisted(() => {
   return {
     store,
     workspace,
+    inject,
     workspaceToCode: vi.fn(),
     setUploadMode: vi.fn(),
     prependPixelCountVariables: vi.fn((code: string) => code),
@@ -72,7 +76,7 @@ vi.mock("../stores/app", () => ({
 
 vi.mock("./blockly/Blockly", () => ({
   default: {
-    inject: vi.fn(() => mocks.workspace),
+    inject: mocks.inject,
     serialization: {
       workspaces: {
         load: vi.fn(),
@@ -193,5 +197,39 @@ describe("BlocklyEditor controls", () => {
 
     expect(screen.getByText("No IP address configured")).toBeTruthy();
     expect(screen.queryByText("click to set ip")).toBeNull();
+  });
+
+  it("uses an internally scrollable, pannable, zoomable workspace", () => {
+    render(<BlocklyEditor />);
+
+    expect(mocks.inject).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        move: {
+          drag: true,
+          scrollbars: true,
+          wheel: false,
+        },
+        zoom: {
+          pinch: true,
+          startScale: 1,
+          wheel: true,
+        },
+      }),
+    );
+  });
+
+  it("resets the viewport to the top-left when loading a file", () => {
+    mocks.store.activeTabId = "file-1";
+    mocks.store.getActiveFile.mockReturnValue({
+      id: "file-1",
+      name: "Program",
+      content: { blocks: { languageVersion: 0, blocks: [] } },
+    });
+
+    render(<BlocklyEditor />);
+
+    expect(mocks.workspace.setScale).toHaveBeenCalledWith(1);
+    expect(mocks.workspace.scroll).toHaveBeenCalledWith(0, 0);
   });
 });
