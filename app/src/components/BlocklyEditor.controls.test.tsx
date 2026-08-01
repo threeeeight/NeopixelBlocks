@@ -8,7 +8,12 @@ const mocks = vi.hoisted(() => {
     clear: vi.fn(),
     dispose: vi.fn(),
     getAllBlocks: () => [],
+    getMetricsManager: () => ({
+      getViewMetrics: () => ({ left: 0, top: 0, width: 800, height: 600 }),
+    }),
     getVariableMap: () => ({ getAllVariables: () => [] }),
+    getTopBlocks: () => [],
+    removeChangeListener: vi.fn(),
     scroll: vi.fn(),
     setScale: vi.fn(),
   };
@@ -202,6 +207,7 @@ describe("BlocklyEditor controls", () => {
   it("uses an internally scrollable, pannable, zoomable workspace", () => {
     render(<BlocklyEditor />);
 
+    expect(screen.getByLabelText("Workspace overview")).toBeTruthy();
     expect(mocks.inject).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -215,8 +221,23 @@ describe("BlocklyEditor controls", () => {
           startScale: 1,
           wheel: true,
         },
+        trashcan: false,
       }),
     );
+  });
+
+  it("can minimize and restore the workspace overview", () => {
+    render(<BlocklyEditor />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Minimize workspace overview" }),
+    );
+    expect(screen.getByRole("button", { name: "Show workspace overview" })).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show workspace overview" }),
+    );
+    expect(screen.getByLabelText("Workspace overview")).toBeTruthy();
   });
 
   it("resets the viewport to the top-left when loading a file", () => {

@@ -19,14 +19,17 @@ import {
   IconButton,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import {
+  Close,
   PlayArrow,
   Stop,
   Circle,
   Settings,
   UploadFile,
   PlayCircleOutline,
+  MapOutlined,
 } from "@mui/icons-material";
 import useAppStore from "../stores/app";
 import { useTranslation } from "react-i18next";
@@ -54,10 +57,175 @@ const updateBuiltInPixelVariableAssignments = (
   });
 };
 
+type WorkspaceRect = {
+  height: number;
+  width: number;
+  x: number;
+  y: number;
+};
+
+const getMinimapData = (workspace: Blockly.WorkspaceSvg) => {
+  const view = workspace.getMetricsManager().getViewMetrics(true);
+  const blocks: WorkspaceRect[] = workspace.getTopBlocks(false).map((block) => {
+    const { x, y } = block.getRelativeToSurfaceXY();
+    const { width, height } = block.getHeightWidth();
+    return { x, y, width, height };
+  });
+
+  const left = Math.min(view.left, ...blocks.map((block) => block.x));
+  const top = Math.min(view.top, ...blocks.map((block) => block.y));
+  const right = Math.max(
+    view.left + view.width,
+    ...blocks.map((block) => block.x + block.width),
+  );
+  const bottom = Math.max(
+    view.top + view.height,
+    ...blocks.map((block) => block.y + block.height),
+  );
+  const padding = Math.max(80, Math.max(right - left, bottom - top) * 0.1);
+
+  return {
+    blocks,
+    bounds: {
+      x: left - padding,
+      y: top - padding,
+      width: right - left + padding * 2,
+      height: bottom - top + padding * 2,
+    },
+    view: {
+      x: view.left,
+      y: view.top,
+      width: view.width,
+      height: view.height,
+    },
+  };
+};
+
+const WorkspaceMinimap = ({
+  workspace,
+  minimized,
+  onToggle,
+}: {
+  workspace: Blockly.WorkspaceSvg;
+  minimized: boolean;
+  onToggle: () => void;
+}) => {
+  const [data, setData] = useState(() => getMinimapData(workspace));
+
+  useEffect(() => {
+    const update = () => setData(getMinimapData(workspace));
+    workspace.addChangeListener(update);
+    window.addEventListener("resize", update);
+    update();
+
+    return () => {
+      workspace.removeChangeListener(update);
+      window.removeEventListener("resize", update);
+    };
+  }, [workspace]);
+
+  const width = 180;
+  const height = 120;
+  const scale = Math.min(
+    width / data.bounds.width,
+    height / data.bounds.height,
+  );
+  const offsetX = (width - data.bounds.width * scale) / 2;
+  const offsetY = (height - data.bounds.height * scale) / 2;
+  const project = (x: number, y: number) => ({
+    x: offsetX + (x - data.bounds.x) * scale,
+    y: offsetY + (y - data.bounds.y) * scale,
+  });
+  const viewPosition = project(data.view.x, data.view.y);
+
+  if (minimized) {
+    return (
+      <Tooltip title="Show workspace overview">
+        <IconButton
+          aria-label="Show workspace overview"
+          onClick={onToggle}
+          sx={{
+            position: "absolute",
+            right: 16,
+            bottom: 16,
+            bgcolor: "background.paper",
+            border: 1,
+            borderColor: "divider",
+            boxShadow: 2,
+            zIndex: 5,
+          }}
+        >
+          <MapOutlined />
+        </IconButton>
+      </Tooltip>
+    );
+  }
+
+  return (
+    <Box
+      aria-label="Workspace overview"
+      sx={{
+        position: "absolute",
+        right: 16,
+        bottom: 16,
+        width,
+        height,
+        bgcolor: "rgba(255, 255, 255, 0.88)",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        boxShadow: 2,
+        overflow: "hidden",
+        zIndex: 5,
+      }}
+    >
+      <Tooltip title="Minimize workspace overview">
+        <IconButton
+          aria-label="Minimize workspace overview"
+          onClick={onToggle}
+          size="small"
+          sx={{ position: "absolute", top: 2, right: 2, zIndex: 1 }}
+        >
+          <Close fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <svg width={width} height={height} aria-hidden="true">
+        {data.blocks.map((block, index) => {
+          const position = project(block.x, block.y);
+          return (
+            <rect
+              key={`${block.x}-${block.y}-${index}`}
+              x={position.x}
+              y={position.y}
+              width={Math.max(2, block.width * scale)}
+              height={Math.max(2, block.height * scale)}
+              fill="#5c6bc0"
+              rx={1}
+            />
+          );
+        })}
+        <rect
+          x={viewPosition.x}
+          y={viewPosition.y}
+          width={data.view.width * scale}
+          height={data.view.height * scale}
+          fill="rgba(66, 165, 245, 0.12)"
+          stroke="#1976d2"
+          strokeWidth={1.5}
+        />
+      </svg>
+    </Box>
+  );
+};
+
 const BlocklyEditor = () => {
   const { t } = useTranslation();
   const blocklyDiv = useRef(null);
   const workspace = useRef<Blockly.WorkspaceSvg | null>(null);
+  const [blocklyWorkspace, setBlocklyWorkspace] =
+    useState<Blockly.WorkspaceSvg | null>(null);
+  const isMobile = useMediaQuery("(max-width:600px)");
+  const [isMinimapMinimized, setIsMinimapMinimized] = useState(isMobile);
   const [isRunning, setIsRunning] = useState(false);
   const [showFileDialog, setShowFileDialog] = useState(false);
   const shouldStopRef = useRef(false);
@@ -103,6 +271,10 @@ const BlocklyEditor = () => {
 
   const handleSimulateRef = useRef<(() => Promise<void>) | null>(null);
 
+  useEffect(() => {
+    if (isMobile) setIsMinimapMinimized(true);
+  }, [isMobile]);
+
   // Initialize Blockly workspace
   useEffect(() => {
     if (blocklyDiv.current && !workspace.current) {
@@ -124,8 +296,9 @@ const BlocklyEditor = () => {
           startScale: 1,
           wheel: true,
         },
-        // trashcan: true,
+        trashcan: false,
       });
+      setBlocklyWorkspace(workspace.current);
         ensurePixelCountVariables(workspace.current);
         updateBuiltInPixelVariableAssignments(workspace.current);
 
@@ -148,6 +321,7 @@ const BlocklyEditor = () => {
       if (workspace.current) {
         workspace.current.dispose();
         workspace.current = null;
+        setBlocklyWorkspace(null);
       }
     };
   }, []);
@@ -669,15 +843,24 @@ const BlocklyEditor = () => {
       />
 
       <Box
-        ref={blocklyDiv}
         flex={1}
+        position="relative"
         style={{ minHeight: 0 }}
         sx={{
           "& .blocklyScrollbarHorizontal, & .blocklyScrollbarVertical": {
             display: "none",
           },
         }}
-      />
+      >
+        <Box ref={blocklyDiv} height="100%" />
+        {blocklyWorkspace && (
+          <WorkspaceMinimap
+            workspace={blocklyWorkspace}
+            minimized={isMinimapMinimized}
+            onToggle={() => setIsMinimapMinimized((minimized) => !minimized)}
+          />
+        )}
+      </Box>
     </Box>
   );
 };
