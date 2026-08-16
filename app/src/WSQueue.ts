@@ -1,145 +1,246 @@
+import type { DeviceTransport } from "./TauriWSQueue";
+
 interface JSONMessage {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface QueuedCommand {
   message: JSONMessage;
   resolve: () => void;
   reject: (error: Error) => void;
-  timeout?: number;
+  timeout?: ReturnType<typeof setTimeout>;
 }
 
 interface PendingRequest {
   resolve: (response: JSONMessage) => void;
   reject: (error: Error) => void;
-  timeout: number;
+  timeout: ReturnType<typeof setTimeout>;
 }
 
-class WSQueue {
+export type WSQueueOptions = {
+  maxConcurrent?: number;
+  commandTimeout?: number;
+  onStatus?: (connected: boolean) => void;
+};
+
+const CONNECT_TIMEOUT_MS = 5000;
+const PING_TIMEOUT_MS = 3000;
+const INITIAL_BACKOFF_MS = 500;
+const MAX_BACKOFF_MS = 10_000;
+
+class WSQueue implements DeviceTransport {
   private ws: WebSocket;
   private url: string;
   private sendQueue: QueuedCommand[] = [];
-  private currentId: number = 1;
+  private currentId = 1;
   private pendingAcks: Map<number, QueuedCommand> = new Map();
   private pendingRequests: PendingRequest[] = [];
-  private maxConcurrent: number;
-  private commandTimeout: number;
-  private reconnecting: boolean = false;
+  private pendingPong: ((ok: boolean) => void) | null = null;
+  private readonly maxConcurrent: number;
+  private readonly commandTimeout: number;
+  private readonly onStatus?: (connected: boolean) => void;
+  private intentionalClose = false;
+  private backoffMs = INITIAL_BACKOFF_MS;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
+  private ready: Promise<boolean>;
+  private resolveReady: (ok: boolean) => void = () => undefined;
+  private readySettled = false;
 
-  constructor(url: string, maxConcurrent: number = 10, commandTimeout: number = 5000) {
+  constructor(url: string, options: WSQueueOptions = {}) {
     this.url = url;
-    this.maxConcurrent = maxConcurrent;
-    this.commandTimeout = commandTimeout;
-    this.ws = new WebSocket(url);
+    this.maxConcurrent = options.maxConcurrent ?? 10;
+    this.commandTimeout = options.commandTimeout ?? 5000;
+    this.onStatus = options.onStatus;
+    this.ready = this.createReady();
+    this.ws = this.openSocket();
+  }
 
-    this.ws.onopen = () => {
-      console.log("WebSocket opened");
-      this.reconnecting = false;
+  private createReady(): Promise<boolean> {
+    this.readySettled = false;
+    return new Promise((resolve) => {
+      this.resolveReady = (ok) => {
+        if (this.readySettled) return;
+        this.readySettled = true;
+        resolve(ok);
+      };
+    });
+  }
+
+  private resetReady() {
+    if (!this.readySettled) this.resolveReady(false);
+    this.ready = this.createReady();
+  }
+
+  private openSocket(): WebSocket {
+    const socket = new WebSocket(this.url);
+    this.attachSocket(socket);
+    return socket;
+  }
+
+  private attachSocket(socket: WebSocket) {
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = setTimeout(() => {
+      this.resolveReady(false);
+    }, CONNECT_TIMEOUT_MS);
+
+    socket.onopen = () => {
+      if (this.connectTimer) clearTimeout(this.connectTimer);
+      this.connectTimer = null;
+      this.backoffMs = INITIAL_BACKOFF_MS;
+      this.resolveReady(true);
+      this.onStatus?.(true);
       this.processQueue();
     };
 
-    this.ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-
-        // Handle acknowledgment
-        if (data.status === "ok" && data.ack !== undefined) {
-          const pending = this.pendingAcks.get(data.ack);
-          if (pending) {
-            if (pending.timeout) clearTimeout(pending.timeout);
-            this.pendingAcks.delete(data.ack);
-            pending.resolve();
-          }
-        }
-        // Configuration commands reply immediately without an ACK or command id.
-        else if (data.status === "ok" && data.pin !== undefined && data.pixelCount !== undefined) {
-          this.resolveRequest(data);
-        }
-        // Handle errors
-        else if (data.status === "error" && data.id !== undefined) {
-          const pending = this.pendingAcks.get(data.id);
-          if (pending) {
-            if (pending.timeout) clearTimeout(pending.timeout);
-            this.pendingAcks.delete(data.id);
-            pending.reject(new Error(data.error || "Unknown error"));
-          }
-        } else if (data.status === "error") {
-          this.rejectRequest(new Error(data.error || "Unknown error"));
-        }
-      } catch (error) {
-        console.error("Error parsing WebSocket message:", error);
-      }
+    socket.onmessage = (event) => {
+      this.handleMessage(event);
     };
 
-    this.ws.onerror = (error) => {
+    socket.onerror = (error) => {
       console.error("WebSocket error:", error);
     };
 
-    this.ws.onclose = () => {
-      console.warn("WebSocket closed");
+    socket.onclose = () => {
+      if (this.connectTimer) clearTimeout(this.connectTimer);
+      this.connectTimer = null;
       this.handleDisconnect();
     };
+  }
 
-    // Start processing the queue
+  private handleMessage(event: MessageEvent) {
+    try {
+      const data = JSON.parse(String(event.data)) as JSONMessage;
+
+      if (data.status === "ok" && data.message === "pong") {
+        this.pendingPong?.(true);
+        this.pendingPong = null;
+        return;
+      }
+
+      if (data.status === "ok" && data.ack !== undefined) {
+        this.settleAck(Number(data.ack));
+        return;
+      }
+
+      if (data.status === "ok" && data.pin !== undefined && data.pixelCount !== undefined) {
+        this.resolveRequest(data);
+        return;
+      }
+
+      if (data.status === "error" && data.id !== undefined) {
+        this.failAck(Number(data.id), new Error(String(data.error || "Unknown error")));
+        return;
+      }
+
+      if (data.status === "error") {
+        this.rejectRequest(new Error(String(data.error || "Unknown error")));
+      }
+    } catch (error) {
+      console.error("Error parsing WebSocket message:", error);
+    }
+  }
+
+  private settleAck(id: number) {
+    const pending = this.pendingAcks.get(id);
+    if (!pending) return;
+    if (pending.timeout) clearTimeout(pending.timeout);
+    this.pendingAcks.delete(id);
+    pending.resolve();
+    this.processQueue();
+  }
+
+  private failAck(id: number, error: Error) {
+    const pending = this.pendingAcks.get(id);
+    if (!pending) return;
+    if (pending.timeout) clearTimeout(pending.timeout);
+    this.pendingAcks.delete(id);
+    pending.reject(error);
     this.processQueue();
   }
 
   private handleDisconnect() {
-    // Reject all pending commands
+    this.failAllPending(new Error("WebSocket disconnected"));
+    this.onStatus?.(false);
+
+    if (this.intentionalClose) {
+      this.resolveReady(false);
+      return;
+    }
+
+    this.resetReady();
+    this.scheduleReconnect();
+  }
+
+  private scheduleReconnect() {
+    if (this.intentionalClose || this.reconnectTimer != null) return;
+    const delay = this.backoffMs;
+    this.backoffMs = Math.min(this.backoffMs * 2, MAX_BACKOFF_MS);
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.intentionalClose) return;
+      this.ws = this.openSocket();
+    }, delay);
+  }
+
+  private cancelReconnect() {
+    if (this.reconnectTimer != null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  private failAllPending(error: Error) {
     this.pendingAcks.forEach((pending) => {
       if (pending.timeout) clearTimeout(pending.timeout);
-      pending.reject(new Error("WebSocket disconnected"));
+      pending.reject(error);
     });
     this.pendingAcks.clear();
-    this.rejectAllRequests(new Error("WebSocket disconnected"));
-
-    // Optionally reject queued commands or keep them for reconnect
-    // For now, we'll keep them and try to reconnect
-    if (!this.reconnecting) {
-      this.reconnecting = true;
-      console.log("Attempting to reconnect...");
-      // You might want to add reconnection logic here
+    this.sendQueue.forEach((cmd) => {
+      cmd.reject(error);
+    });
+    this.sendQueue = [];
+    this.rejectAllRequests(error);
+    if (this.pendingPong) {
+      this.pendingPong(false);
+      this.pendingPong = null;
     }
   }
 
-  /**
-   * Queue a message to be sent over the WebSocket
-   * Only waits for ACK if we're at the concurrent limit
-   * Returns a promise that resolves when the command is acknowledged (if we need to wait)
-   */
-  public queueSend(msg: JSONMessage): Promise<void> | void {
-    const msgWithId = { ...msg, id: this.currentId++ };
+  private isOpen() {
+    return this.ws.readyState === WebSocket.OPEN;
+  }
 
-    // If we're below the limit, send immediately without waiting
-    if (this.pendingAcks.size < this.maxConcurrent && this.ws.readyState === WebSocket.OPEN) {
-      return this.sendImmediate(msgWithId);
+  public queueSend(msg: JSONMessage): Promise<void> {
+    if (!this.isOpen()) {
+      return Promise.reject(new Error("WebSocket is not connected"));
     }
 
-    // Otherwise, queue and wait
+    const msgWithId = { ...msg, id: this.currentId++ };
     return new Promise((resolve, reject) => {
-      this.sendQueue.push({
-        message: msgWithId,
-        resolve,
-        reject,
-      });
+      const command: QueuedCommand = { message: msgWithId, resolve, reject };
+      if (this.pendingAcks.size < this.maxConcurrent && this.sendQueue.length === 0) {
+        this.dispatchCommand(command);
+      } else {
+        this.sendQueue.push(command);
+        this.processQueue();
+      }
     });
   }
 
-  /**
-   * Send a request whose firmware response is a JSON payload rather than an ACK.
-   * NeopixelCommander uses this format for getStripConfig and setStripConfig.
-   */
   public request(msg: JSONMessage): Promise<JSONMessage> {
-    if (this.ws.readyState !== WebSocket.OPEN) {
+    if (!this.isOpen()) {
       return Promise.reject(new Error("WebSocket is not connected"));
     }
 
     return new Promise((resolve, reject) => {
-      const timeout = window.setTimeout(() => {
+      const timeout = setTimeout(() => {
         const index = this.pendingRequests.findIndex((request) => request.resolve === resolve);
         if (index !== -1) this.pendingRequests.splice(index, 1);
         reject(
-          new Error(`Request ${msg.cmd || "unknown"} timed out after ${this.commandTimeout}ms`),
+          new Error(
+            `Request ${String(msg.cmd || "unknown")} timed out after ${this.commandTimeout}ms`,
+          ),
         );
       }, this.commandTimeout);
 
@@ -154,47 +255,29 @@ class WSQueue {
     });
   }
 
-  /**
-   * Send a message immediately without queueing (internal use)
-   */
-  private sendImmediate(msgWithId: JSONMessage): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const msgId = msgWithId.id;
-
-      // Set up timeout
-      const timeout = setTimeout(() => {
-        const pending = this.pendingAcks.get(msgId);
-        if (pending) {
-          this.pendingAcks.delete(msgId);
-          pending.reject(
-            new Error(
-              `Command ${msgId} (${msgWithId.cmd}) timed out after ${this.commandTimeout}ms`,
-            ),
-          );
-        }
-      }, this.commandTimeout);
-
-      // Store in pending map
-      this.pendingAcks.set(msgId, {
-        message: msgWithId,
-        resolve,
-        reject,
-        timeout,
-      });
-
-      // Send the message
-      try {
-        this.ws.send(JSON.stringify(msgWithId));
-        console.log(
-          `Sent: ${msgWithId.cmd} (ID: ${msgId}) | Pending: ${this.pendingAcks.size}/${this.maxConcurrent} | Queued: ${this.sendQueue.length}`,
-        );
-      } catch (error) {
-        // Failed to send, reject immediately
-        clearTimeout(timeout);
+  private dispatchCommand(command: QueuedCommand) {
+    const msgId = Number(command.message.id);
+    const timeout = setTimeout(() => {
+      const pending = this.pendingAcks.get(msgId);
+      if (pending) {
         this.pendingAcks.delete(msgId);
-        reject(error instanceof Error ? error : new Error(String(error)));
+        pending.reject(
+          new Error(
+            `Command ${msgId} (${String(command.message.cmd)}) timed out after ${this.commandTimeout}ms`,
+          ),
+        );
+        this.processQueue();
       }
-    });
+    }, this.commandTimeout);
+
+    command.timeout = timeout;
+    this.pendingAcks.set(msgId, command);
+
+    try {
+      this.ws.send(JSON.stringify(command.message));
+    } catch (error) {
+      this.failAck(msgId, error instanceof Error ? error : new Error(String(error)));
+    }
   }
 
   private resolveRequest(data: JSONMessage) {
@@ -219,63 +302,21 @@ class WSQueue {
     this.pendingRequests = [];
   }
 
-  /**
-   * Process the queue, sending messages when:
-   * 1. WebSocket is open
-   * 2. We have queued messages
-   * 3. We haven't reached the concurrent limit
-   */
-  private processQueue = () => {
-    if (
-      this.ws.readyState === WebSocket.OPEN &&
+  private processQueue() {
+    while (
+      this.isOpen() &&
       this.sendQueue.length > 0 &&
       this.pendingAcks.size < this.maxConcurrent
     ) {
-      const queuedCmd = this.sendQueue.shift()!;
-      const msgId = queuedCmd.message.id;
-
-      // Set up timeout
-      const timeout = setTimeout(() => {
-        const pending = this.pendingAcks.get(msgId);
-        if (pending) {
-          this.pendingAcks.delete(msgId);
-          pending.reject(
-            new Error(
-              `Command ${msgId} (${queuedCmd.message.cmd}) timed out after ${this.commandTimeout}ms`,
-            ),
-          );
-        }
-      }, this.commandTimeout);
-
-      queuedCmd.timeout = timeout;
-
-      // Store in pending map
-      this.pendingAcks.set(msgId, queuedCmd);
-
-      // Send the message
-      try {
-        this.ws.send(JSON.stringify(queuedCmd.message));
-        console.log(
-          `Sent: ${queuedCmd.message.cmd} (ID: ${msgId}) | Pending: ${this.pendingAcks.size}/${this.maxConcurrent} | Queued: ${this.sendQueue.length}`,
-        );
-      } catch (error) {
-        // Failed to send, reject immediately
-        if (timeout) clearTimeout(timeout);
-        this.pendingAcks.delete(msgId);
-        queuedCmd.reject(error instanceof Error ? error : new Error(String(error)));
-      }
+      const queuedCmd = this.sendQueue.shift();
+      if (!queuedCmd) break;
+      this.dispatchCommand(queuedCmd);
     }
+  }
 
-    // Schedule next processing iteration
-    requestAnimationFrame(this.processQueue);
-  };
-
-  /**
-   * Get current queue statistics
-   */
   public getStats() {
     return {
-      connected: this.ws.readyState === WebSocket.OPEN,
+      connected: this.isOpen(),
       queued: this.sendQueue.length,
       pending: this.pendingAcks.size,
       total: this.sendQueue.length + this.pendingAcks.size,
@@ -283,187 +324,84 @@ class WSQueue {
     };
   }
 
-  /**
-   * Wait for all pending commands to complete
-   */
   public async flush(): Promise<void> {
     while (this.sendQueue.length > 0 || this.pendingAcks.size > 0) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
 
-  /**
-   * Clear all queued commands (does not affect commands already sent)
-   */
   public clearQueue() {
-    const rejected = this.sendQueue.length;
     this.sendQueue.forEach((cmd) => {
       cmd.reject(new Error("Queue cleared"));
     });
     this.sendQueue = [];
-    console.log(`Cleared ${rejected} queued commands`);
   }
 
-  /**
-   * Check if WebSocket is connected
-   */
   public isConnected(): boolean {
-    return this.ws.readyState === WebSocket.OPEN;
+    return this.isOpen();
   }
 
-  /**
-   * Update the WebSocket URL and reconnect
-   * Clears all pending commands and establishes a new connection
-   */
   public async updateUrl(newUrl: string): Promise<boolean> {
-    console.log(`Updating WebSocket URL from ${this.url} to ${newUrl}`);
-
-    // Store new URL
+    this.cancelReconnect();
+    this.intentionalClose = false;
+    this.failAllPending(new Error("Connection URL changed"));
+    this.detachSocket();
     this.url = newUrl;
-
-    // Clear queue and pending commands
-    this.clearQueue();
-    this.pendingAcks.forEach((pending) => {
-      if (pending.timeout) clearTimeout(pending.timeout);
-      pending.reject(new Error("Connection URL changed"));
-    });
-    this.pendingAcks.clear();
-    this.rejectAllRequests(new Error("Connection URL changed"));
-
-    // Close old connection
-    if (this.ws) {
-      this.ws.onclose = null; // Prevent reconnection logic
-      this.ws.close();
-    }
-
-    // Create new connection
-    this.reconnecting = false;
-    this.ws = new WebSocket(newUrl);
-    return new Promise<boolean>((resolve) => {
-      let settled = false;
-
-      const timeout = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          console.warn("WebSocket connect timeout");
-          resolve(false);
-        }
-      }, 5000);
-      this.ws.onopen = () => {
-        clearTimeout(timeout);
-        console.log("WebSocket opened");
-        settled = true;
-        this.reconnecting = false;
-        this.processQueue();
-        return resolve(true);
-      };
-
-      this.ws.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-
-          // Handle acknowledgment
-          if (data.status === "ok" && data.ack !== undefined) {
-            const pending = this.pendingAcks.get(data.ack);
-            if (pending) {
-              if (pending.timeout) clearTimeout(pending.timeout);
-              this.pendingAcks.delete(data.ack);
-              pending.resolve();
-            }
-          } else if (
-            data.status === "ok" &&
-            data.pin !== undefined &&
-            data.pixelCount !== undefined
-          ) {
-            this.resolveRequest(data);
-          }
-          // Handle errors
-          else if (data.status === "error" && data.id !== undefined) {
-            const pending = this.pendingAcks.get(data.id);
-            if (pending) {
-              if (pending.timeout) clearTimeout(pending.timeout);
-              this.pendingAcks.delete(data.id);
-              pending.reject(new Error(data.error || "Unknown error"));
-            }
-          } else if (data.status === "error") {
-            this.rejectRequest(new Error(data.error || "Unknown error"));
-          }
-        } catch (error) {
-          console.error("Error parsing WebSocket message:", error);
-        }
-      };
-
-      this.ws.onerror = (error) => {
-        console.error("WebSocket error:", error);
-        // return resolve(false);
-      };
-
-      this.ws.onclose = () => {
-        console.warn("WebSocket closed");
-        this.handleDisconnect();
-      };
-    });
+    this.backoffMs = INITIAL_BACKOFF_MS;
+    this.resetReady();
+    this.ws = this.openSocket();
+    return this.ready;
   }
 
-  /**
-   * Send a ping and wait for pong response
-   * Returns true if pong received, false if timeout
-   */
-  public async ping(): Promise<boolean> {
-    if (this.ws.readyState !== WebSocket.OPEN) {
-      console.warn("Cannot ping: WebSocket not open");
-      return false;
+  private detachSocket() {
+    this.ws.onopen = null;
+    this.ws.onmessage = null;
+    this.ws.onerror = null;
+    this.ws.onclose = null;
+    if (this.connectTimer) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
     }
+    this.ws.close();
+  }
+
+  public async ping(): Promise<boolean> {
+    const opened = await this.ready;
+    if (!opened || !this.isOpen()) return false;
 
     return new Promise((resolve) => {
       const pingTimeout = setTimeout(() => {
-        this.ws.removeEventListener("message", handler);
-        console.warn("Ping timeout - no pong received");
+        this.pendingPong = null;
         resolve(false);
-      }, 3000);
+      }, PING_TIMEOUT_MS);
 
-      const handler = (event: MessageEvent) => {
-        try {
-          const data = JSON.parse(event.data);
-          if (data.status === "ok" && data.message === "pong") {
-            clearTimeout(pingTimeout);
-            this.ws.removeEventListener("message", handler);
-            console.log("Pong received");
-            resolve(true);
-          }
-        } catch (error) {
-          // Not JSON or not our pong, ignore
-        }
+      this.pendingPong = (ok) => {
+        clearTimeout(pingTimeout);
+        resolve(ok);
       };
 
-      this.ws.addEventListener("message", handler);
-
-      // Send ping message
       try {
         this.ws.send("ping");
-        console.log("Ping sent");
       } catch (error) {
         clearTimeout(pingTimeout);
-        this.ws.removeEventListener("message", handler);
+        this.pendingPong = null;
         console.error("Failed to send ping:", error);
         resolve(false);
       }
     });
   }
 
-  /**
-   * Get current WebSocket URL
-   */
   public getUrl(): string {
     return this.url;
   }
 
-  /**
-   * Close the WebSocket connection
-   */
   public close() {
-    this.clearQueue();
-    this.ws.close();
+    this.intentionalClose = true;
+    this.cancelReconnect();
+    this.failAllPending(new Error("WebSocket disconnected"));
+    this.resolveReady(false);
+    this.onStatus?.(false);
+    this.detachSocket();
   }
 }
 

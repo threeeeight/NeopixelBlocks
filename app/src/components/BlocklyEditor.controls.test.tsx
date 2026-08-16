@@ -178,6 +178,25 @@ describe("BlocklyEditor controls", () => {
     );
   });
 
+  it("simulates generated code on the preview instead of the device", async () => {
+    mocks.workspaceToCode.mockReturnValue("await setPixelColor(1, 2, 3, 4);\nawait show();\n");
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_simulate" }));
+
+    await waitFor(() => {
+      expect(mocks.store.setSimulatorPixelColor).toHaveBeenCalledWith(1, 2, 3, 4);
+      expect(mocks.store.simulatorShow).toHaveBeenCalledOnce();
+    });
+    expect(mocks.store.resetSimulator).toHaveBeenCalledOnce();
+    expect(mocks.store.setShowPreview).toHaveBeenCalledWith(true);
+    expect(mocks.store.queueSend).not.toHaveBeenCalled();
+    expect(mocks.prependPixelCountVariables).toHaveBeenCalledWith(
+      "await setPixelColor(1, 2, 3, 4);\nawait show();\n",
+      64,
+    );
+  });
+
   it("stops a running program when Stop is clicked", async () => {
     vi.useFakeTimers();
     mocks.workspaceToCode.mockReturnValue("await delay(1000);");

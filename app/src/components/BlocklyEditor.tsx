@@ -17,6 +17,7 @@ import {
 
 import { Box, Button, Chip, IconButton, Tooltip, useMediaQuery } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import { createDeviceHost, createSimulatorHost, runGeneratedProgram } from "../runProgram";
 import { requestWebSerialPort } from "../serialUpload";
 import useAppStore from "../stores/app";
 import {
@@ -430,80 +431,17 @@ const BlocklyEditor = () => {
         javascriptGenerator.workspaceToCode(workspace.current!),
         deviceStripConfig.pixelCount,
       );
-      console.log(code);
 
-      // Non-blocking delay that checks for stop
-      const delay = (ms: number) => {
-        return new Promise<void>((resolve, reject) => {
-          const checkInterval = 50;
-          let elapsed = 0;
-
-          const interval = setInterval(() => {
-            if (shouldStopRef.current) {
-              clearInterval(interval);
-              reject(new Error("Stopped by user"));
-              return;
-            }
-
-            elapsed += checkInterval;
-            if (elapsed >= ms) {
-              clearInterval(interval);
-              resolve();
-            }
-          }, checkInterval);
-        });
-      };
-
-      const mockFunctions = {
-        setPixelColor: async (index: number, r: number, g: number, b: number) => {
-          if (shouldStopRef.current) throw new Error("Stopped by user");
-          console.log(`Set pixel ${index} to RGB(${r},${g},${b})`);
-          await queueSend({ cmd: "setPixelColor", index, r, g, b });
-        },
-        setAllPixelColor: async (r: number, g: number, b: number) => {
-          if (shouldStopRef.current) throw new Error("Stopped by user");
-          console.log(`Set all pixel to RGB(${r},${g},${b})`);
-          await queueSend({ cmd: "setColor", r, g, b });
-        },
-        clear: async () => {
-          if (shouldStopRef.current) throw new Error("Stopped by user");
-          console.log("Cleared all pixels");
-          await queueSend({ cmd: "clear" });
-        },
-        show: async () => {
-          if (shouldStopRef.current) throw new Error("Stopped by user");
-          console.log("Displayed pixels");
-          await queueSend({ cmd: "show" });
-        },
-        delay: delay,
-      };
-
-      console.log("Generated code:", code);
-
-      const asyncCode = `(async function() {\n${code}\n})()`;
-
-      await new Function(
-        "setPixelColor",
-        "setColor",
-        "clear",
-        "show",
-        "delay",
-        `return ${asyncCode}`,
-      )(
-        mockFunctions.setPixelColor,
-        mockFunctions.setAllPixelColor,
-        mockFunctions.clear,
-        mockFunctions.show,
-        mockFunctions.delay,
-      );
-
-      console.log("Execution completed");
-    } catch (error: any) {
-      if (error.message === "Stopped by user") {
-        console.log("Execution stopped by user");
-      } else {
-        console.error("Execution error:", error);
-      }
+      await runGeneratedProgram({
+        code,
+        apis: createDeviceHost(queueSend, {
+          get stopped() {
+            return shouldStopRef.current;
+          },
+        }),
+      });
+    } catch (error: unknown) {
+      console.error("Execution error:", error);
     } finally {
       setIsRunning(false);
       stop();
@@ -523,7 +461,6 @@ const BlocklyEditor = () => {
         getActiveSimulatorLayout()?.pixelCount ?? 64,
       );
 
-      // Collect all variable names: from Blockly workspace and from generated code (e.g. loop vars)
       const varNamesFromWorkspace =
         workspace
           .current!.getVariableMap()
@@ -534,7 +471,7 @@ const BlocklyEditor = () => {
       );
       const allVarNames = Array.from(
         new Set([...varNamesFromWorkspace, ...varNamesFromCode]),
-      ).filter((n) => !n.startsWith("__")); // exclude our internals
+      ).filter((n) => !n.startsWith("__"));
 
       let syncFnRef: (() => Record<string, unknown>) | null = null;
       const registerSync = (fn: () => Record<string, unknown>) => {
@@ -544,84 +481,31 @@ const BlocklyEditor = () => {
         if (syncFnRef) setSimulatorVariables(syncFnRef());
       };
 
-      const delay = (ms: number) => {
-        return new Promise<void>((resolve, reject) => {
-          const checkInterval = 50;
-          let elapsed = 0;
-          const interval = setInterval(() => {
-            if (shouldStopRef.current) {
-              clearInterval(interval);
-              reject(new Error("Stopped by user"));
-              return;
-            }
-            elapsed += checkInterval;
-            if (elapsed >= ms) {
-              clearInterval(interval);
-              resolve();
-            }
-          }, checkInterval);
-        });
-      };
+      const apis = createSimulatorHost(
+        {
+          setSimulatorPixelColor,
+          setSimulatorColor,
+          clearSimulator,
+          simulatorShow,
+        },
+        {
+          get stopped() {
+            return shouldStopRef.current;
+          },
+        },
+        flushVars,
+      );
+      apis.registerSync = registerSync;
 
-      const mockFunctions = {
-        setPixelColor: async (index: number, r: number, g: number, b: number) => {
-          flushVars();
-          if (shouldStopRef.current) throw new Error("Stopped by user");
-          setSimulatorPixelColor(index, r, g, b);
-        },
-        setAllPixelColor: async (r: number, g: number, b: number) => {
-          flushVars();
-          if (shouldStopRef.current) throw new Error("Stopped by user");
-          setSimulatorColor(r, g, b);
-        },
-        clear: async () => {
-          flushVars();
-          if (shouldStopRef.current) throw new Error("Stopped by user");
-          clearSimulator();
-        },
-        show: async () => {
-          flushVars();
-          if (shouldStopRef.current) throw new Error("Stopped by user");
-          simulatorShow();
-        },
-        delay: async (ms: number) => {
-          flushVars();
-          await delay(ms);
-        },
-      };
-
-      const syncVarsBody =
+      const prelude =
         allVarNames.length > 0
           ? `const __syncVars = () => ({ ${allVarNames.map((n) => `${n}: typeof ${n} !== 'undefined' ? ${n} : undefined`).join(", ")} }); registerSync(__syncVars);\n`
           : "";
 
-      const asyncCode = `(async function() {\n${syncVarsBody}${code}\n})()`;
-
-      await new Function(
-        "setPixelColor",
-        "setColor",
-        "clear",
-        "show",
-        "delay",
-        "registerSync",
-        `return ${asyncCode}`,
-      )(
-        mockFunctions.setPixelColor,
-        mockFunctions.setAllPixelColor,
-        mockFunctions.clear,
-        mockFunctions.show,
-        mockFunctions.delay,
-        registerSync,
-      );
-
-      flushVars(); // final snapshot
-      console.log("Simulation completed");
-    } catch (error: any) {
-      if (error?.message === "Stopped by user") {
-        console.log("Simulation stopped by user");
-      } else {
-        console.error("Simulation error:", error);
-      }
+      await runGeneratedProgram({ code, apis, prelude });
+      flushVars();
+    } catch (error: unknown) {
+      console.error("Simulation error:", error);
     } finally {
       setIsRunning(false);
       stop();

@@ -14,7 +14,14 @@ let deviceTransport: DeviceTransport | null = null;
 
 function createWsQueue(ip: string): DeviceTransport {
   const url = `ws://${ip}/ws`;
-  return shouldUseNativeTransport() ? new TauriWSQueue(url) : new WSQueue(url);
+  if (shouldUseNativeTransport()) return new TauriWSQueue(url);
+  return new WSQueue(url, {
+    onStatus: (connected) => {
+      useAppStore.setState({
+        connectionStatus: connected ? "connected" : "disconnected",
+      });
+    },
+  });
 }
 
 async function replaceTransport(next: DeviceTransport | null) {
@@ -443,7 +450,7 @@ const useAppStore = create<AppState>()(
           if (deviceTransport) {
             if (get().connectionStatus === "connected") return true;
             await get().doPing();
-            return deviceTransport !== null;
+            return get().connectionStatus === "connected";
           }
 
           try {
