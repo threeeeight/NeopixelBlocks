@@ -1,58 +1,38 @@
 import { useEffect, useRef, useState } from "react";
-import Blockly, {
-  ensurePixelCountVariables,
-  PIXEL_COUNT_VARIABLES,
-} from "./blockly/Blockly";
+import Blockly, { ensurePixelCountVariables, PIXEL_COUNT_VARIABLES } from "./blockly/Blockly";
 import "./blockly/generator";
-import {
-  prependPixelCountVariables,
-  setUploadMode,
-} from "./blockly/generator";
 import { javascriptGenerator } from "blockly/javascript";
+import { prependPixelCountVariables, setUploadMode } from "./blockly/generator";
 import "blockly/blocks";
-import toolboxXmlString from "./blockly/toolbox";
-
 import {
-  Box,
-  Chip,
-  Button,
-  IconButton,
-  Tooltip,
-  Typography,
-  useMediaQuery,
-} from "@mui/material";
-import {
-  Close,
-  PlayArrow,
-  Stop,
   Circle,
-  Settings,
-  UploadFile,
-  PlayCircleOutline,
+  Close,
   MapOutlined,
+  PlayArrow,
+  PlayCircleOutline,
+  Settings,
+  Stop,
+  UploadFile,
 } from "@mui/icons-material";
-import useAppStore from "../stores/app";
-import { useTranslation } from "react-i18next";
-import { downloadJSON } from "../utils/download";
-import FileBrowserDialog from "./FileBrowserDialog";
-import EditorTabBar from "./EditorTabBar";
 
-const updateBuiltInPixelVariableAssignments = (
-  workspace: Blockly.WorkspaceSvg,
-) => {
+import { Box, Button, Chip, IconButton, Tooltip, useMediaQuery } from "@mui/material";
+import { useTranslation } from "react-i18next";
+import useAppStore from "../stores/app";
+import { downloadJSON } from "../utils/download";
+import toolboxXmlString from "./blockly/toolbox";
+import EditorTabBar from "./EditorTabBar";
+import FileBrowserDialog from "./FileBrowserDialog";
+
+const updateBuiltInPixelVariableAssignments = (workspace: Blockly.WorkspaceSvg) => {
   workspace.getAllBlocks(false).forEach((block) => {
     if (block.type !== "variables_set" && block.type !== "math_change") return;
 
     const variable = workspace.getVariableById(block.getFieldValue("VAR"));
     const isBuiltIn = variable
-      ? PIXEL_COUNT_VARIABLES.includes(
-          variable.getName() as (typeof PIXEL_COUNT_VARIABLES)[number],
-        )
+      ? PIXEL_COUNT_VARIABLES.includes(variable.getName() as (typeof PIXEL_COUNT_VARIABLES)[number])
       : false;
     block.setWarningText(
-      isBuiltIn
-        ? `${variable?.getName()} is set automatically; assignments are ignored.`
-        : null,
+      isBuiltIn ? `${variable?.getName()} is set automatically; assignments are ignored.` : null,
     );
   });
 };
@@ -74,14 +54,8 @@ const getMinimapData = (workspace: Blockly.WorkspaceSvg) => {
 
   const left = Math.min(view.left, ...blocks.map((block) => block.x));
   const top = Math.min(view.top, ...blocks.map((block) => block.y));
-  const right = Math.max(
-    view.left + view.width,
-    ...blocks.map((block) => block.x + block.width),
-  );
-  const bottom = Math.max(
-    view.top + view.height,
-    ...blocks.map((block) => block.y + block.height),
-  );
+  const right = Math.max(view.left + view.width, ...blocks.map((block) => block.x + block.width));
+  const bottom = Math.max(view.top + view.height, ...blocks.map((block) => block.y + block.height));
   const padding = Math.max(80, Math.max(right - left, bottom - top) * 0.1);
 
   return {
@@ -110,6 +84,7 @@ const WorkspaceMinimap = ({
   minimized: boolean;
   onToggle: () => void;
 }) => {
+  const { t } = useTranslation();
   const [data, setData] = useState(() => getMinimapData(workspace));
 
   useEffect(() => {
@@ -126,10 +101,7 @@ const WorkspaceMinimap = ({
 
   const width = 180;
   const height = 120;
-  const scale = Math.min(
-    width / data.bounds.width,
-    height / data.bounds.height,
-  );
+  const scale = Math.min(width / data.bounds.width, height / data.bounds.height);
   const offsetX = (width - data.bounds.width * scale) / 2;
   const offsetY = (height - data.bounds.height * scale) / 2;
   const project = (x: number, y: number) => ({
@@ -140,9 +112,9 @@ const WorkspaceMinimap = ({
 
   if (minimized) {
     return (
-      <Tooltip title="Show workspace overview">
+      <Tooltip title={t("tooltip_show_workspace_overview")}>
         <IconButton
-          aria-label="Show workspace overview"
+          aria-label={t("tooltip_show_workspace_overview")}
           onClick={onToggle}
           sx={{
             position: "absolute",
@@ -163,7 +135,7 @@ const WorkspaceMinimap = ({
 
   return (
     <Box
-      aria-label="Workspace overview"
+      aria-label={t("workspace_overview")}
       sx={{
         position: "absolute",
         right: 16,
@@ -179,9 +151,9 @@ const WorkspaceMinimap = ({
         zIndex: 5,
       }}
     >
-      <Tooltip title="Minimize workspace overview">
+      <Tooltip title={t("tooltip_minimize_workspace_overview")}>
         <IconButton
-          aria-label="Minimize workspace overview"
+          aria-label={t("tooltip_minimize_workspace_overview")}
           onClick={onToggle}
           size="small"
           sx={{ position: "absolute", top: 2, right: 2, zIndex: 1 }}
@@ -222,8 +194,7 @@ const BlocklyEditor = () => {
   const { t } = useTranslation();
   const blocklyDiv = useRef(null);
   const workspace = useRef<Blockly.WorkspaceSvg | null>(null);
-  const [blocklyWorkspace, setBlocklyWorkspace] =
-    useState<Blockly.WorkspaceSvg | null>(null);
+  const [blocklyWorkspace, setBlocklyWorkspace] = useState<Blockly.WorkspaceSvg | null>(null);
   const isMobile = useMediaQuery("(max-width:600px)");
   const [isMinimapMinimized, setIsMinimapMinimized] = useState(isMobile);
   const [isRunning, setIsRunning] = useState(false);
@@ -247,7 +218,6 @@ const BlocklyEditor = () => {
   const deleteFile = useAppStore((state) => state.deleteFile);
   const queueSend = useAppStore((state) => state.queueSend);
   const connectionStatus = useAppStore((state) => state.connectionStatus);
-  const reconnect = useAppStore((state) => state.reconnect);
   const setShowSettings = useAppStore((state) => state.setShowSettings);
   const init = useAppStore((state) => state.init);
   const doPing = useAppStore((state) => state.doPing);
@@ -265,9 +235,7 @@ const BlocklyEditor = () => {
   const stop = useAppStore((state) => state.stop);
   const setSimulatorVariables = useAppStore((state) => state.setSimulatorVariables);
   const deviceStripConfig = useAppStore((state) => state.deviceStripConfig);
-  const getActiveSimulatorLayout = useAppStore(
-    (state) => state.getActiveSimulatorLayout,
-  );
+  const getActiveSimulatorLayout = useAppStore((state) => state.getActiveSimulatorLayout);
 
   const handleSimulateRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -299,19 +267,17 @@ const BlocklyEditor = () => {
         trashcan: false,
       });
       setBlocklyWorkspace(workspace.current);
-        ensurePixelCountVariables(workspace.current);
-        updateBuiltInPixelVariableAssignments(workspace.current);
+      ensurePixelCountVariables(workspace.current);
+      updateBuiltInPixelVariableAssignments(workspace.current);
 
       // Add change listener to auto-save
       workspace.current.addChangeListener(() => {
-          if (workspace.current) {
-            updateBuiltInPixelVariableAssignments(workspace.current);
-          }
+        if (workspace.current) {
+          updateBuiltInPixelVariableAssignments(workspace.current);
+        }
         const activeFile = getActiveFile();
         if (activeFile && workspace.current) {
-          const state = Blockly.serialization.workspaces.save(
-            workspace.current,
-          );
+          const state = Blockly.serialization.workspaces.save(workspace.current);
           updateFile(activeFile.id, state);
         }
       });
@@ -351,10 +317,7 @@ const BlocklyEditor = () => {
       // Load content if it exists
       if (activeFile.content) {
         console.log("Loading content into workspace:", activeFile.name);
-        Blockly.serialization.workspaces.load(
-          activeFile.content,
-          workspace.current,
-        );
+        Blockly.serialization.workspaces.load(activeFile.content, workspace.current);
       }
       ensurePixelCountVariables(workspace.current);
       updateBuiltInPixelVariableAssignments(workspace.current);
@@ -405,12 +368,7 @@ const BlocklyEditor = () => {
       };
 
       const mockFunctions = {
-        setPixelColor: async (
-          index: number,
-          r: number,
-          g: number,
-          b: number,
-        ) => {
+        setPixelColor: async (index: number, r: number, g: number, b: number) => {
           if (shouldStopRef.current) throw new Error("Stopped by user");
           console.log(`Set pixel ${index} to RGB(${r},${g},${b})`);
           await queueSend({ cmd: "setPixelColor", index, r, g, b });
@@ -480,7 +438,10 @@ const BlocklyEditor = () => {
 
       // Collect all variable names: from Blockly workspace and from generated code (e.g. loop vars)
       const varNamesFromWorkspace =
-        workspace.current!.getVariableMap().getAllVariables().map((v) => v.getName()) ?? [];
+        workspace
+          .current!.getVariableMap()
+          .getAllVariables()
+          .map((v) => v.getName()) ?? [];
       const varNamesFromCode = [...code.matchAll(/(?:^|\s)(?:var|let|const)\s+(\w+)/g)].map(
         (m) => m[1],
       );
@@ -516,12 +477,7 @@ const BlocklyEditor = () => {
       };
 
       const mockFunctions = {
-        setPixelColor: async (
-          index: number,
-          r: number,
-          g: number,
-          b: number,
-        ) => {
+        setPixelColor: async (index: number, r: number, g: number, b: number) => {
           flushVars();
           if (shouldStopRef.current) throw new Error("Stopped by user");
           setSimulatorPixelColor(index, r, g, b);
@@ -630,7 +586,6 @@ const BlocklyEditor = () => {
     openTab(fileId);
   };
 
-
   const handleOpenFile = (fileId: string) => {
     openTab(fileId);
     setShowFileDialog(false);
@@ -732,7 +687,7 @@ const BlocklyEditor = () => {
       <Box display="flex" alignItems="center" gap={1}>
         <Box display="flex" alignItems="center" gap={1}>
           {!isRunning && (
-            <Tooltip title="Run in simulator (no device needed)">
+            <Tooltip title={t("tooltip_simulate")}>
               <Button
                 onClick={handleSimulate}
                 color="secondary"
@@ -745,7 +700,7 @@ const BlocklyEditor = () => {
             </Tooltip>
           )}
           {!isRunning && (
-            <Tooltip title="Run on device">
+            <Tooltip title={t("tooltip_run")}>
               <Button
                 onClick={handleRun}
                 color="primary"
@@ -758,19 +713,14 @@ const BlocklyEditor = () => {
             </Tooltip>
           )}
           {isRunning && (
-            <Tooltip title="Stop code">
-              <Button
-                onClick={handleStop}
-                color="error"
-                startIcon={<Stop />}
-                variant="outlined"
-              >
+            <Tooltip title={t("tooltip_stop")}>
+              <Button onClick={handleStop} color="error" startIcon={<Stop />} variant="outlined">
                 {t("stop")}
               </Button>
             </Tooltip>
           )}
           {!isRunning && (
-            <Tooltip title="Upload code to device">
+            <Tooltip title={t("tooltip_upload")}>
               <Button
                 onClick={handleUpload}
                 color="primary"
@@ -784,23 +734,16 @@ const BlocklyEditor = () => {
         </Box>
         <Box flex={1} />
         <Box display={"flex"} alignItems="center" gap={2}>
-          <Typography variant="body2" color="text.secondary">
-            {ip || "No IP address configured"}
-          </Typography>
           <Chip
             icon={<Circle sx={{ fontSize: 12 }} />}
-            label={connectionStatus}
+            label={`${ip || t("no_ip_address_configured")} • ${t(`connection_status_${connectionStatus}`)}`}
             color={getStatusColor(connectionStatus)}
+            onClick={() => setShowSettings(true)}
             size="small"
           />
-          {connectionStatus === "disconnected" && (
-            <Button onClick={() => reconnect()} size="small">
-              {t("reconnect")}
-            </Button>
-          )}
-          <Tooltip title="Settings">
+          <Tooltip title={t("tooltip_settings")}>
             <IconButton
-              aria-label="Open settings"
+              aria-label={t("tooltip_settings")}
               onClick={() => setShowSettings(true)}
               size="small"
             >
@@ -811,12 +754,7 @@ const BlocklyEditor = () => {
       </Box>
 
       {/* Tab Bar */}
-      <Box
-        display="flex"
-        alignItems="center"
-        borderBottom={1}
-        borderColor="divider"
-      >
+      <Box display="flex" alignItems="center" borderBottom={1} borderColor="divider">
         <EditorTabBar
           tabs={tabs}
           activeTabId={activeTabId}

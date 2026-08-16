@@ -1,9 +1,7 @@
 import * as Blockly from "blockly";
+import i18n from "../../i18n";
 
-export const PIXEL_COUNT_VARIABLES = [
-  "number_of_pixels",
-  "number_of_pixels_minus_one",
-] as const;
+export const PIXEL_COUNT_VARIABLES = ["number_of_pixels", "number_of_pixels_minus_one"] as const;
 
 export function ensurePixelCountVariables(workspace: Blockly.Workspace) {
   PIXEL_COUNT_VARIABLES.forEach((name) => {
@@ -20,7 +18,7 @@ Blockly.Blocks["neopixel_program"] = {
     this.appendStatementInput("SETUP").setCheck(null).appendField("Setup");
     this.appendStatementInput("LOOP").setCheck(null).appendField("Loop");
     this.setColour(160);
-    this.setTooltip("Main program block with setup and loop sections");
+    this.setTooltip(() => i18n.t("block_tooltip_program"));
     this.setHelpUrl("");
   },
 };
@@ -36,7 +34,7 @@ Blockly.Blocks["neopixel_set_pixel"] = {
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setColour(290);
-    this.setTooltip("Set pixel color at index with RGB values");
+    this.setTooltip(() => i18n.t("block_tooltip_set_pixel"));
   },
 };
 
@@ -50,7 +48,7 @@ Blockly.Blocks["neopixel_set_all_pixels"] = {
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setColour(290);
-    this.setTooltip("Set color at all pixels with RGB values");
+    this.setTooltip(() => i18n.t("block_tooltip_set_all_pixels"));
   },
 };
 
@@ -60,7 +58,7 @@ Blockly.Blocks["neopixel_show"] = {
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setColour(290);
-    this.setTooltip("Display the LED changes");
+    this.setTooltip(() => i18n.t("block_tooltip_show"));
   },
 };
 
@@ -70,7 +68,7 @@ Blockly.Blocks["neopixel_clear"] = {
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setColour(290);
-    this.setTooltip("Clear all LEDs");
+    this.setTooltip(() => i18n.t("block_tooltip_clear"));
   },
 };
 
@@ -81,9 +79,8 @@ Blockly.Blocks["neopixel_delay"] = {
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setColour(290);
-    this.setTooltip("Delay for specified milliseconds");
+    this.setTooltip(() => i18n.t("block_tooltip_delay"));
   },
 };
-
 
 export default Blockly;

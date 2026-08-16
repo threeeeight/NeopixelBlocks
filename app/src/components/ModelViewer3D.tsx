@@ -1,19 +1,20 @@
-import * as React from "react";
-import { Suspense, useEffect, useId, useState } from "react";
-import { Canvas, useLoader } from "@react-three/fiber";
-import { Center, OrbitControls, useGLTF } from "@react-three/drei";
-import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
-import { IconButton, Tooltip } from "@mui/material";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import EastIcon from "@mui/icons-material/East";
 import NorthIcon from "@mui/icons-material/North";
 import SouthIcon from "@mui/icons-material/South";
 import WestIcon from "@mui/icons-material/West";
-import EastIcon from "@mui/icons-material/East";
-import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+import { IconButton, Tooltip } from "@mui/material";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import { Center, OrbitControls, useGLTF } from "@react-three/drei";
+import { Canvas, useLoader } from "@react-three/fiber";
+import * as React from "react";
+import { Suspense, useEffect, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { Group } from "three";
+import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
 const SUPPORTED_EXT = new Set(["stl", "obj", "gltf", "glb"]);
 
@@ -26,11 +27,7 @@ function StlModel({ url }: { url: string }) {
   const geometry = useLoader(STLLoader, url);
   return (
     <mesh geometry={geometry}>
-      <meshStandardMaterial
-        color="#b8bcc4"
-        metalness={0.12}
-        roughness={0.42}
-      />
+      <meshStandardMaterial color="#b8bcc4" metalness={0.12} roughness={0.42} />
     </mesh>
   );
 }
@@ -78,12 +75,7 @@ function SceneContent({
           <LoadedModel url={url} ext={ext} />
         </Center>
       </Suspense>
-      <OrbitControls
-        ref={orbitControlsRef}
-        makeDefault
-        enableDamping
-        dampingFactor={0.08}
-      />
+      <OrbitControls ref={orbitControlsRef} makeDefault enableDamping dampingFactor={0.08} />
     </>
   );
 }
@@ -98,10 +90,8 @@ export type ModelViewer3DProps = {
 /**
  * Drag-and-drop 3D viewer for STL, OBJ, GLTF, and GLB (React Three Fiber + drei).
  */
-const ModelViewer3D: React.FC<ModelViewer3DProps> = ({
-  height = 420,
-  className,
-}) => {
+const ModelViewer3D: React.FC<ModelViewer3DProps> = ({ height = 420, className }) => {
+  const { t } = useTranslation();
   const inputId = useId();
   const [model, setModel] = useState<{
     url: string;
@@ -166,9 +156,7 @@ const ModelViewer3D: React.FC<ModelViewer3DProps> = ({
   const loadFile = (file: File) => {
     const ext = extFromFilename(file.name);
     if (!SUPPORTED_EXT.has(ext)) {
-      setHint(
-        `Unsupported format “.${ext || "?" }”. Use .stl, .obj, .gltf, or .glb.`,
-      );
+      setHint(`Unsupported format “.${ext || "?"}”. Use .stl, .obj, .gltf, or .glb.`);
       return;
     }
     setHint(null);
@@ -227,32 +215,32 @@ const ModelViewer3D: React.FC<ModelViewer3DProps> = ({
             backdropFilter: "blur(4px)",
           }}
         >
-          <Tooltip title="Top">
+          <Tooltip title={t("tooltip_camera_top")}>
             <IconButton size="small" onClick={() => jumpCameraTo("top")}>
               <NorthIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Front">
+          <Tooltip title={t("tooltip_camera_front")}>
             <IconButton size="small" onClick={() => jumpCameraTo("front")}>
               <ArrowForwardIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Right">
+          <Tooltip title={t("tooltip_camera_right")}>
             <IconButton size="small" onClick={() => jumpCameraTo("right")}>
               <EastIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Left">
+          <Tooltip title={t("tooltip_camera_left")}>
             <IconButton size="small" onClick={() => jumpCameraTo("left")}>
               <WestIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Bottom">
+          <Tooltip title={t("tooltip_camera_bottom")}>
             <IconButton size="small" onClick={() => jumpCameraTo("bottom")}>
               <SouthIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Back">
+          <Tooltip title={t("tooltip_camera_back")}>
             <IconButton size="small" onClick={() => jumpCameraTo("back")}>
               <ArrowBackIcon fontSize="small" />
             </IconButton>
@@ -343,11 +331,7 @@ const ModelViewer3D: React.FC<ModelViewer3DProps> = ({
         }}
       >
         {model ? (
-          <SceneContent
-            url={model.url}
-            ext={model.ext}
-            orbitControlsRef={orbitControlsRef}
-          />
+          <SceneContent url={model.url} ext={model.ext} orbitControlsRef={orbitControlsRef} />
         ) : (
           <ambientLight intensity={1} />
         )}

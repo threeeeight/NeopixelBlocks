@@ -1,11 +1,11 @@
-import * as React from "react";
-import Box from "@mui/material/Box";
-import { useTranslation } from "react-i18next";
+import { Preview as PreviewIcon, School, Handyman as ToolsIcon } from "@mui/icons-material";
 import { IconButton, Link, Tooltip, Typography } from "@mui/material";
-import { School, Preview as PreviewIcon, Handyman as ToolsIcon } from "@mui/icons-material";
+import Box from "@mui/material/Box";
+import type * as React from "react";
+import { useTranslation } from "react-i18next";
 import useAppStore from "../stores/app";
-import { isTauri } from "../utils/isTauri";
 import { getPlatform } from "../utils/getPlatform";
+import { isTauri } from "../utils/isTauri";
 
 const Footer: React.FC = () => {
   const { t } = useTranslation();
@@ -33,12 +33,12 @@ const Footer: React.FC = () => {
           Download desktop app
         </Link>
       )}
-      <Tooltip title="Open simulator preview">
+      <Tooltip title={t("tooltip_open_simulator_preview")}>
         <IconButton onClick={() => setShowPreview(true)}>
           <PreviewIcon />
         </IconButton>
       </Tooltip>
-      <Tooltip title="Open tools (3D model viewer)">
+      <Tooltip title={t("tooltip_open_tools")}>
         <IconButton onClick={() => setShowTools(true)}>
           <ToolsIcon />
         </IconButton>

@@ -1,29 +1,30 @@
-import * as React from "react";
-import useAppStore from "../stores/app";
-import type { SimulatorLayout } from "../stores/app";
-import TextField from "@mui/material/TextField";
+import { Add, Delete } from "@mui/icons-material";
 import {
+  Alert,
+  Box,
+  Button,
+  Chip,
   Dialog,
   DialogContent,
   DialogTitle,
-  Box,
-  Typography,
-  Button,
+  FormControl,
   IconButton,
+  InputLabel,
   List,
   ListItem,
   ListItemText,
+  MenuItem,
   Radio,
   Select,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Alert,
   Tab,
   Tabs,
+  Typography,
 } from "@mui/material";
-import { Add, Delete } from "@mui/icons-material";
+import TextField from "@mui/material/TextField";
+import * as React from "react";
 import { useTranslation } from "react-i18next";
+import type { SimulatorLayout } from "../stores/app";
+import useAppStore from "../stores/app";
 
 const LAYOUT_LABELS: Record<SimulatorLayout, string> = {
   line: "Line",
@@ -34,6 +35,8 @@ const LAYOUT_LABELS: Record<SimulatorLayout, string> = {
 const Settings: React.FC = () => {
   const ip = useAppStore((state) => state.ip);
   const setIp = useAppStore((state) => state.setIp);
+  const reconnect = useAppStore((state) => state.reconnect);
+  const connectionStatus = useAppStore((state) => state.connectionStatus);
   const simulatorLayouts = useAppStore((state) => state.simulatorLayouts) ?? [];
   const activeSimulatorLayoutId = useAppStore((state) => state.activeSimulatorLayoutId);
   const setActiveSimulatorLayout = useAppStore((state) => state.setActiveSimulatorLayout);
@@ -48,7 +51,7 @@ const Settings: React.FC = () => {
   const syncActiveSimulatorLayoutToDevice = useAppStore(
     (state) => state.syncActiveSimulatorLayoutToDevice,
   );
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [stripConfig, setStripConfig] = React.useState(deviceStripConfig);
   const [tabValue, setTabValue] = React.useState(0);
 
@@ -66,6 +69,10 @@ const Settings: React.FC = () => {
 
   const isSavingStripConfig = deviceStripConfigStatus === "saving";
   const isLoadingStripConfig = deviceStripConfigStatus === "loading";
+  const handleLanguageChange = (language: string) => {
+    localStorage.setItem("neopixel-blocks-language", language);
+    void i18n.changeLanguage(language);
+  };
 
   return (
     <Dialog
@@ -82,22 +89,61 @@ const Settings: React.FC = () => {
             onChange={(_, newValue: number) => setTabValue(newValue)}
             aria-label="settings sections"
           >
-            <Tab label="Connection" id="settings-tab-0" aria-controls="settings-panel-0" />
-            <Tab label="Device" id="settings-tab-1" aria-controls="settings-panel-1" />
-            <Tab label="Simulator" id="settings-tab-2" aria-controls="settings-panel-2" />
+            <Tab label={t("general")} id="settings-tab-0" aria-controls="settings-panel-0" />
+            <Tab label={t("connection")} id="settings-tab-1" aria-controls="settings-panel-1" />
+            <Tab label={t("device")} id="settings-tab-2" aria-controls="settings-panel-2" />
+            <Tab label={t("simulator")} id="settings-tab-3" aria-controls="settings-panel-3" />
           </Tabs>
         </Box>
 
         {tabValue === 0 && (
-          <TextField
-            label={t("ip_address")}
-            value={ip}
-            onChange={(e) => setIp(e.target.value)}
-            fullWidth
-          />
+          <FormControl fullWidth>
+            <InputLabel id="language-label">{t("language")}</InputLabel>
+            <Select
+              labelId="language-label"
+              label={t("language")}
+              value={i18n.language}
+              onChange={(event) => handleLanguageChange(event.target.value)}
+            >
+              <MenuItem value="de">Deutsch</MenuItem>
+              <MenuItem value="en">English</MenuItem>
+              <MenuItem value="es">Español</MenuItem>
+              <MenuItem value="zh">中文</MenuItem>
+            </Select>
+          </FormControl>
         )}
 
         {tabValue === 1 && (
+          <Box display="flex" flexDirection="column" gap={1}>
+            <Chip
+              label={t(`connection_status_${connectionStatus}`)}
+              color={
+                connectionStatus === "connected"
+                  ? "success"
+                  : connectionStatus === "disconnected"
+                    ? "error"
+                    : connectionStatus === "checking"
+                      ? "warning"
+                      : "default"
+              }
+              size="small"
+              sx={{ alignSelf: "flex-start" }}
+            />
+            <Box display="flex" gap={1}>
+              <TextField
+                label={t("ip_address")}
+                value={ip}
+                onChange={(e) => setIp(e.target.value)}
+                fullWidth
+              />
+              <Button onClick={() => reconnect()} variant="outlined">
+                {t("reconnect")}
+              </Button>
+            </Box>
+          </Box>
+        )}
+
+        {tabValue === 2 && (
           <>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
               Physical LED strip
@@ -195,7 +241,7 @@ const Settings: React.FC = () => {
           </>
         )}
 
-        {tabValue === 2 && (
+        {tabValue === 3 && (
           <>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
               Simulator layouts
@@ -204,74 +250,87 @@ const Settings: React.FC = () => {
               Choose which layout to use when simulating. You can add and edit layouts below.
             </Typography>
             <List dense sx={{ bgcolor: "action.hover", borderRadius: 1, mb: 2 }}>
-          {simulatorLayouts.map((layout) => (
-            <ListItem
-              key={layout.id}
-              secondaryAction={
-                <IconButton
-                  edge="end"
-                  size="small"
-                  onClick={() => removeSimulatorLayout(layout.id)}
-                  disabled={simulatorLayouts.length <= 1}
+              {simulatorLayouts.map((layout) => (
+                <ListItem
+                  key={layout.id}
+                  secondaryAction={
+                    <IconButton
+                      edge="end"
+                      size="small"
+                      onClick={() => removeSimulatorLayout(layout.id)}
+                      disabled={simulatorLayouts.length <= 1}
+                    >
+                      <Delete fontSize="small" />
+                    </IconButton>
+                  }
                 >
-                  <Delete fontSize="small" />
-                </IconButton>
-              }
-            >
-              <Radio
-                checked={activeSimulatorLayoutId === layout.id}
-                onChange={() => setActiveSimulatorLayout(layout.id)}
-                size="small"
-                sx={{ mr: 0.5 }}
-              />
-              <ListItemText
-                primary={
-                  <Box component="span" display="flex" alignItems="center" gap={1} flexWrap="wrap">
-                    <TextField
-                      size="small"
-                      value={layout.name}
-                      onChange={(e) => updateSimulatorLayout(layout.id, { name: e.target.value })}
-                      onClick={(e) => e.stopPropagation()}
-                      sx={{ minWidth: 100, ".MuiInputBase-input": { py: 0.25, fontSize: "0.875rem" } }}
-                    />
-                    <FormControl size="small" sx={{ minWidth: 90 }}>
-                      <Select
-                        value={layout.type}
-                        onChange={(e) => updateSimulatorLayout(layout.id, { type: e.target.value as SimulatorLayout })}
-                        onClick={(e) => e.stopPropagation()}
-                        sx={{ ".MuiSelect-select": { py: 0.25 } }}
+                  <Radio
+                    checked={activeSimulatorLayoutId === layout.id}
+                    onChange={() => setActiveSimulatorLayout(layout.id)}
+                    size="small"
+                    sx={{ mr: 0.5 }}
+                  />
+                  <ListItemText
+                    primary={
+                      <Box
+                        component="span"
+                        display="flex"
+                        alignItems="center"
+                        gap={1}
+                        flexWrap="wrap"
                       >
-                        {(Object.keys(LAYOUT_LABELS) as SimulatorLayout[]).map((type) => (
-                          <MenuItem key={type} value={type}>
-                            {LAYOUT_LABELS[type]}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                    </FormControl>
-                    <TextField
-                      type="number"
-                      size="small"
-                      value={layout.pixelCount}
-                      onChange={(e) =>
-                        updateSimulatorLayout(layout.id, {
-                          pixelCount: parseInt(e.target.value, 10) || 64,
-                        })
-                      }
-                      inputProps={{ min: 1, max: 512 }}
-                      sx={{ width: 72, ".MuiInputBase-input": { py: 0.25, fontSize: "0.875rem" } }}
-                    />
-                  </Box>
-                }
-              />
-            </ListItem>
-          ))}
+                        <TextField
+                          size="small"
+                          value={layout.name}
+                          onChange={(e) =>
+                            updateSimulatorLayout(layout.id, { name: e.target.value })
+                          }
+                          onClick={(e) => e.stopPropagation()}
+                          sx={{
+                            minWidth: 100,
+                            ".MuiInputBase-input": { py: 0.25, fontSize: "0.875rem" },
+                          }}
+                        />
+                        <FormControl size="small" sx={{ minWidth: 90 }}>
+                          <Select
+                            value={layout.type}
+                            onChange={(e) =>
+                              updateSimulatorLayout(layout.id, {
+                                type: e.target.value as SimulatorLayout,
+                              })
+                            }
+                            onClick={(e) => e.stopPropagation()}
+                            sx={{ ".MuiSelect-select": { py: 0.25 } }}
+                          >
+                            {(Object.keys(LAYOUT_LABELS) as SimulatorLayout[]).map((type) => (
+                              <MenuItem key={type} value={type}>
+                                {LAYOUT_LABELS[type]}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                        </FormControl>
+                        <TextField
+                          type="number"
+                          size="small"
+                          value={layout.pixelCount}
+                          onChange={(e) =>
+                            updateSimulatorLayout(layout.id, {
+                              pixelCount: parseInt(e.target.value, 10) || 64,
+                            })
+                          }
+                          inputProps={{ min: 1, max: 512 }}
+                          sx={{
+                            width: 72,
+                            ".MuiInputBase-input": { py: 0.25, fontSize: "0.875rem" },
+                          }}
+                        />
+                      </Box>
+                    }
+                  />
+                </ListItem>
+              ))}
             </List>
-            <Button
-              size="small"
-              startIcon={<Add />}
-              onClick={handleAddLayout}
-              variant="outlined"
-            >
+            <Button size="small" startIcon={<Add />} onClick={handleAddLayout} variant="outlined">
               Add layout
             </Button>
           </>

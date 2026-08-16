@@ -90,10 +90,7 @@ vi.mock("./blockly/Blockly", () => ({
     },
   },
   ensurePixelCountVariables: mocks.ensurePixelCountVariables,
-  PIXEL_COUNT_VARIABLES: [
-    "number_of_pixels",
-    "number_of_pixels_minus_one",
-  ],
+  PIXEL_COUNT_VARIABLES: ["number_of_pixels", "number_of_pixels_minus_one"],
 }));
 
 vi.mock("./blockly/generator", () => ({
@@ -120,6 +117,7 @@ describe("BlocklyEditor controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.workspaceToCode.mockReturnValue("");
+    mocks.store.ip = "";
     mocks.store.connectionStatus = "connected";
   });
 
@@ -132,7 +130,7 @@ describe("BlocklyEditor controls", () => {
     mocks.workspaceToCode.mockReturnValue("await setPixelColor(1, 2, 3, 4);");
 
     render(<BlocklyEditor />);
-    fireEvent.click(screen.getByRole("button", { name: "Run on device" }));
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_run" }));
 
     await waitFor(() => {
       expect(mocks.store.queueSend).toHaveBeenCalledWith({
@@ -156,22 +154,22 @@ describe("BlocklyEditor controls", () => {
     mocks.workspaceToCode.mockReturnValue("await delay(1000);");
 
     render(<BlocklyEditor />);
-    fireEvent.click(screen.getByRole("button", { name: "Run on device" }));
-    fireEvent.click(screen.getByRole("button", { name: "Stop code" }));
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_run" }));
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_stop" }));
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(50);
     });
 
     expect(mocks.store.stop).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: "Run on device" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "tooltip_run" })).toBeTruthy();
   });
 
   it("uploads generated code and restores normal generation mode", async () => {
     mocks.workspaceToCode.mockReturnValue("setPixelColor(0, 255, 0, 0);");
 
     render(<BlocklyEditor />);
-    fireEvent.click(screen.getByRole("button", { name: "Upload code to device" }));
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_upload" }));
 
     await waitFor(() => {
       expect(mocks.store.queueSend).toHaveBeenCalledWith({
@@ -190,24 +188,30 @@ describe("BlocklyEditor controls", () => {
   it("opens settings from the settings cog", () => {
     render(<BlocklyEditor />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_settings" }));
 
     expect(mocks.store.setShowSettings).toHaveBeenCalledWith(true);
   });
 
-  it("shows the connection information without making it a settings control", () => {
+  it("combines the connection IP and status and opens settings when clicked", () => {
     mocks.store.ip = "";
 
     render(<BlocklyEditor />);
 
-    expect(screen.getByText("No IP address configured")).toBeTruthy();
-    expect(screen.queryByText("click to set ip")).toBeNull();
+    expect(screen.getByText("no_ip_address_configured • connection_status_connected")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "no_ip_address_configured • connection_status_connected",
+      }),
+    );
+
+    expect(mocks.store.setShowSettings).toHaveBeenCalledWith(true);
   });
 
   it("uses an internally scrollable, pannable, zoomable workspace", () => {
     render(<BlocklyEditor />);
 
-    expect(screen.getByLabelText("Workspace overview")).toBeTruthy();
+    expect(screen.getByLabelText("workspace_overview")).toBeTruthy();
     expect(mocks.inject).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -229,15 +233,11 @@ describe("BlocklyEditor controls", () => {
   it("can minimize and restore the workspace overview", () => {
     render(<BlocklyEditor />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Minimize workspace overview" }),
-    );
-    expect(screen.getByRole("button", { name: "Show workspace overview" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_minimize_workspace_overview" }));
+    expect(screen.getByRole("button", { name: "tooltip_show_workspace_overview" })).toBeTruthy();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Show workspace overview" }),
-    );
-    expect(screen.getByLabelText("Workspace overview")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_show_workspace_overview" }));
+    expect(screen.getByLabelText("workspace_overview")).toBeTruthy();
   });
 
   it("resets the viewport to the top-left when loading a file", () => {
