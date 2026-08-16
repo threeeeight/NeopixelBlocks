@@ -8,4 +8,3 @@ export function isTauri(): boolean {
   const ua = window.navigator.userAgent.toLowerCase();
   return ua.includes("tauri");
 }
-

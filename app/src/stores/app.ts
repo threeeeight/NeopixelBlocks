@@ -1,15 +1,10 @@
+import { v4 as uuidv4 } from "uuid";
 import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
-import { v4 as uuidv4 } from "uuid";
+import { type DeviceTransport, shouldUseNativeTransport, TauriWSQueue } from "../TauriWSQueue";
 import WSQueue from "../WSQueue";
-import {
-  shouldUseNativeTransport,
-  TauriWSQueue,
-  type DeviceTransport,
-} from "../TauriWSQueue";
-import type { FileExport } from "./fileExport";
-
 import chase from "./examples/chase.json";
+import type { FileExport } from "./fileExport";
 
 let wsQueue: DeviceTransport | null = null;
 
@@ -66,11 +61,7 @@ export function validateStripConfig(config: StripConfig): string | null {
   if (!Number.isInteger(config.pin) || config.pin < 0 || config.pin > 48) {
     return "Pin must be an integer from 0 to 48.";
   }
-  if (
-    !Number.isInteger(config.pixelCount) ||
-    config.pixelCount < 1 ||
-    config.pixelCount > 1024
-  ) {
+  if (!Number.isInteger(config.pixelCount) || config.pixelCount < 1 || config.pixelCount > 1024) {
     return "Pixel count must be an integer from 1 to 1024.";
   }
   if (!isColorOrder(config.colorOrder)) {
@@ -345,8 +336,10 @@ const useAppStore = create<AppState>()(
             simulatorVariables: {},
           });
         },
-        requestSimulatorRun: () => set((s) => ({ simulatorRunRequested: s.simulatorRunRequested + 1 })),
-        requestSimulatorStop: () => set((s) => ({ simulatorStopRequested: s.simulatorStopRequested + 1 })),
+        requestSimulatorRun: () =>
+          set((s) => ({ simulatorRunRequested: s.simulatorRunRequested + 1 })),
+        requestSimulatorStop: () =>
+          set((s) => ({ simulatorStopRequested: s.simulatorStopRequested + 1 })),
         clearSimulatorRunRequest: () => set({ simulatorRunRequested: 0 }),
         clearSimulatorStopRequest: () => set({ simulatorStopRequested: 0 }),
         syncActiveSimulatorLayoutToDevice: () => {
@@ -729,7 +722,9 @@ const useAppStore = create<AppState>()(
               { id: "default-matrix", name: "8×8 Matrix", type: "matrix", pixelCount: 64 },
               { id: "default-strip", name: "Strip 30", type: "line", pixelCount: 30 },
               { id: "default-ring", name: "Ring 24", type: "ring", pixelCount: 24 },
-            ].filter((l: any, i: number, arr: any[]) => arr.findIndex((x: any) => x.id === l.id) === i);
+            ].filter(
+              (l: any, i: number, arr: any[]) => arr.findIndex((x: any) => x.id === l.id) === i,
+            );
             s.activeSimulatorLayoutId = id;
             delete s.simulatorLayout;
             delete s.simulatorPixelCount;

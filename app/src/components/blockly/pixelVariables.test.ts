@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "blockly/blocks";
-import Blockly, { ensurePixelCountVariables } from "./Blockly";
 import { javascriptGenerator } from "blockly/javascript";
+import Blockly, { ensurePixelCountVariables } from "./Blockly";
 import { prependPixelCountVariables } from "./generator";
 
 describe("built-in pixel variables", () => {
@@ -11,9 +11,7 @@ describe("built-in pixel variables", () => {
     ensurePixelCountVariables(workspace);
 
     expect(workspace.getVariable("number_of_pixels")).toBeDefined();
-    expect(
-      workspace.getVariable("number_of_pixels_minus_one"),
-    ).toBeDefined();
+    expect(workspace.getVariable("number_of_pixels_minus_one")).toBeDefined();
   });
 
   it("initializes the variables for the selected target", () => {

@@ -1,20 +1,20 @@
-import { useState } from "react";
+import { Add, FolderOpen, MoreVert } from "@mui/icons-material";
 import {
   Box,
-  Tabs,
-  Tab,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   IconButton,
-  Tooltip,
   Menu,
   MenuItem,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
+  Tab,
+  Tabs,
   TextField,
-  Button,
+  Tooltip,
 } from "@mui/material";
-import { Add, FolderOpen, MoreVert } from "@mui/icons-material";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import useAppStore from "../stores/app";
 
@@ -61,11 +61,7 @@ const EditorTabBar = ({
   } | null>(null);
   const [newName, setNewName] = useState("");
 
-
-  const handleOpenMenu = (
-    event: React.MouseEvent<HTMLElement>,
-    tabId: string,
-  ) => {
+  const handleOpenMenu = (event: React.MouseEvent<HTMLElement>, tabId: string) => {
     event.stopPropagation();
     setTabMenu({
       anchorEl: event.currentTarget,
@@ -79,9 +75,7 @@ const EditorTabBar = ({
 
   const handleRenameClick = () => {
     if (tabMenu) {
-      const file = getFile(
-        tabs.find((t) => t.id === tabMenu.tabId)?.fileId || "",
-      );
+      const file = getFile(tabs.find((t) => t.id === tabMenu.tabId)?.fileId || "");
       setRenameDialog({
         tabId: tabMenu.tabId,
         currentName: file?.name || "",
@@ -109,12 +103,7 @@ const EditorTabBar = ({
 
   return (
     <>
-      <Box
-        display="flex"
-        alignItems="center"
-        borderBottom={1}
-        borderColor="divider"
-      >
+      <Box display="flex" alignItems="center" borderBottom={1} borderColor="divider">
         <Tooltip title={t("open_file")}>
           <IconButton onClick={onOpenFileDialog} size="small" sx={{ mr: 1 }}>
             <FolderOpen />
@@ -162,11 +151,7 @@ const EditorTabBar = ({
         </Tooltip>
       </Box>
 
-      <Menu
-        open={!!tabMenu}
-        onClose={handleCloseMenu}
-        anchorEl={tabMenu?.anchorEl}
-      >
+      <Menu open={!!tabMenu} onClose={handleCloseMenu} anchorEl={tabMenu?.anchorEl}>
         <MenuItem onClick={handleRenameClick}>Rename</MenuItem>
         <MenuItem
           onClick={() => {

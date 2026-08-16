@@ -1,14 +1,8 @@
 import { Box, Typography } from "@mui/material";
-import TabPanel from "./TabPanel";
 import { useTranslation } from "react-i18next";
+import TabPanel from "./TabPanel";
 
-const Programming = ({
-  tabValue,
-  index,
-}: {
-  tabValue: number;
-  index: number;
-}) => {
+const Programming = ({ tabValue, index }: { tabValue: number; index: number }) => {
   const { t } = useTranslation();
   return (
     <TabPanel value={tabValue} index={index}>

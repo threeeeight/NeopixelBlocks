@@ -45,7 +45,7 @@ function setCargoLock(version) {
   const contents = readFileSync(path, "utf8");
   const match = contents.match(/^name = "app"\r?\nversion = "(.*)"\r?$/m);
   if (!match) {
-    throw new Error('Could not find app package version in Cargo.lock');
+    throw new Error("Could not find app package version in Cargo.lock");
   }
   if (match[1] === version) return;
   const eol = detectEol(contents);

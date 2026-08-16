@@ -1,15 +1,9 @@
 import { Box, Button, Slider, Typography } from "@mui/material";
-import TabPanel from "./TabPanel";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import TabPanel from "./TabPanel";
 
-const RgbColors = ({
-  tabValue,
-  index,
-}: {
-  tabValue: number;
-  index: number;
-}) => {
+const RgbColors = ({ tabValue, index }: { tabValue: number; index: number }) => {
   const { t } = useTranslation();
   const [r, setR] = useState(255);
   const [g, setG] = useState(128);
@@ -119,12 +113,7 @@ const RgbColors = ({
           sx={{ color: "error.main" }}
         />
 
-        <Typography
-          variant="h6"
-          color="success.main"
-          gutterBottom
-          sx={{ mt: 3 }}
-        >
+        <Typography variant="h6" color="success.main" gutterBottom sx={{ mt: 3 }}>
           {t("green")}: {g}
         </Typography>
         <Slider

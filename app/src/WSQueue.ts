@@ -26,11 +26,7 @@ class WSQueue {
   private commandTimeout: number;
   private reconnecting: boolean = false;
 
-  constructor(
-    url: string,
-    maxConcurrent: number = 10,
-    commandTimeout: number = 5000
-  ) {
+  constructor(url: string, maxConcurrent: number = 10, commandTimeout: number = 5000) {
     this.url = url;
     this.maxConcurrent = maxConcurrent;
     this.commandTimeout = commandTimeout;
@@ -56,11 +52,7 @@ class WSQueue {
           }
         }
         // Configuration commands reply immediately without an ACK or command id.
-        else if (
-          data.status === "ok" &&
-          data.pin !== undefined &&
-          data.pixelCount !== undefined
-        ) {
+        else if (data.status === "ok" && data.pin !== undefined && data.pixelCount !== undefined) {
           this.resolveRequest(data);
         }
         // Handle errors
@@ -71,8 +63,7 @@ class WSQueue {
             this.pendingAcks.delete(data.id);
             pending.reject(new Error(data.error || "Unknown error"));
           }
-        }
-        else if (data.status === "error") {
+        } else if (data.status === "error") {
           this.rejectRequest(new Error(data.error || "Unknown error"));
         }
       } catch (error) {
@@ -120,10 +111,7 @@ class WSQueue {
     const msgWithId = { ...msg, id: this.currentId++ };
 
     // If we're below the limit, send immediately without waiting
-    if (
-      this.pendingAcks.size < this.maxConcurrent &&
-      this.ws.readyState === WebSocket.OPEN
-    ) {
+    if (this.pendingAcks.size < this.maxConcurrent && this.ws.readyState === WebSocket.OPEN) {
       return this.sendImmediate(msgWithId);
     }
 
@@ -148,14 +136,10 @@ class WSQueue {
 
     return new Promise((resolve, reject) => {
       const timeout = window.setTimeout(() => {
-        const index = this.pendingRequests.findIndex(
-          (request) => request.resolve === resolve,
-        );
+        const index = this.pendingRequests.findIndex((request) => request.resolve === resolve);
         if (index !== -1) this.pendingRequests.splice(index, 1);
         reject(
-          new Error(
-            `Request ${msg.cmd || "unknown"} timed out after ${this.commandTimeout}ms`,
-          ),
+          new Error(`Request ${msg.cmd || "unknown"} timed out after ${this.commandTimeout}ms`),
         );
       }, this.commandTimeout);
 
@@ -184,8 +168,8 @@ class WSQueue {
           this.pendingAcks.delete(msgId);
           pending.reject(
             new Error(
-              `Command ${msgId} (${msgWithId.cmd}) timed out after ${this.commandTimeout}ms`
-            )
+              `Command ${msgId} (${msgWithId.cmd}) timed out after ${this.commandTimeout}ms`,
+            ),
           );
         }
       }, this.commandTimeout);
@@ -202,7 +186,7 @@ class WSQueue {
       try {
         this.ws.send(JSON.stringify(msgWithId));
         console.log(
-          `Sent: ${msgWithId.cmd} (ID: ${msgId}) | Pending: ${this.pendingAcks.size}/${this.maxConcurrent} | Queued: ${this.sendQueue.length}`
+          `Sent: ${msgWithId.cmd} (ID: ${msgId}) | Pending: ${this.pendingAcks.size}/${this.maxConcurrent} | Queued: ${this.sendQueue.length}`,
         );
       } catch (error) {
         // Failed to send, reject immediately
@@ -257,8 +241,8 @@ class WSQueue {
           this.pendingAcks.delete(msgId);
           pending.reject(
             new Error(
-              `Command ${msgId} (${queuedCmd.message.cmd}) timed out after ${this.commandTimeout}ms`
-            )
+              `Command ${msgId} (${queuedCmd.message.cmd}) timed out after ${this.commandTimeout}ms`,
+            ),
           );
         }
       }, this.commandTimeout);
@@ -272,15 +256,13 @@ class WSQueue {
       try {
         this.ws.send(JSON.stringify(queuedCmd.message));
         console.log(
-          `Sent: ${queuedCmd.message.cmd} (ID: ${msgId}) | Pending: ${this.pendingAcks.size}/${this.maxConcurrent} | Queued: ${this.sendQueue.length}`
+          `Sent: ${queuedCmd.message.cmd} (ID: ${msgId}) | Pending: ${this.pendingAcks.size}/${this.maxConcurrent} | Queued: ${this.sendQueue.length}`,
         );
       } catch (error) {
         // Failed to send, reject immediately
         if (timeout) clearTimeout(timeout);
         this.pendingAcks.delete(msgId);
-        queuedCmd.reject(
-          error instanceof Error ? error : new Error(String(error))
-        );
+        queuedCmd.reject(error instanceof Error ? error : new Error(String(error)));
       }
     }
 
@@ -388,8 +370,7 @@ class WSQueue {
               this.pendingAcks.delete(data.ack);
               pending.resolve();
             }
-          }
-          else if (
+          } else if (
             data.status === "ok" &&
             data.pin !== undefined &&
             data.pixelCount !== undefined
@@ -404,8 +385,7 @@ class WSQueue {
               this.pendingAcks.delete(data.id);
               pending.reject(new Error(data.error || "Unknown error"));
             }
-          }
-          else if (data.status === "error") {
+          } else if (data.status === "error") {
             this.rejectRequest(new Error(data.error || "Unknown error"));
           }
         } catch (error) {

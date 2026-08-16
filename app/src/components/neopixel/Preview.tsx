@@ -1,23 +1,24 @@
+import { PlayArrow, Stop as StopIcon } from "@mui/icons-material";
 import {
+  Box,
+  Button,
   Dialog,
   DialogContent,
   DialogTitle,
-  Box,
-  Button,
   FormControl,
   InputLabel,
-  Select,
   MenuItem,
   Paper,
-  Typography,
+  Select,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  Typography,
 } from "@mui/material";
-import { PlayArrow, Stop as StopIcon } from "@mui/icons-material";
 import useAppStore from "../../stores/app";
+
 const defaultLed = { r: 0, g: 0, b: 0 };
 
 const getLEDColor = (led: { r: number; g: number; b: number }) => {
@@ -162,14 +163,7 @@ const Preview = () => {
                   opacity={intensity}
                 />
               )}
-              <circle
-                cx={x}
-                cy={y}
-                r={ledSize / 2}
-                fill={color}
-                stroke="#1a1a1a"
-                strokeWidth="2"
-              />
+              <circle cx={x} cy={y} r={ledSize / 2} fill={color} stroke="#1a1a1a" strokeWidth="2" />
               <circle
                 cx={x - 8}
                 cy={y - 8}
@@ -227,14 +221,7 @@ const Preview = () => {
                   opacity={intensity}
                 />
               )}
-              <circle
-                cx={x}
-                cy={y}
-                r={ledSize / 2}
-                fill={color}
-                stroke="#1a1a1a"
-                strokeWidth="2"
-              />
+              <circle cx={x} cy={y} r={ledSize / 2} fill={color} stroke="#1a1a1a" strokeWidth="2" />
               <circle
                 cx={x - 8}
                 cy={y - 8}
@@ -292,7 +279,7 @@ const Preview = () => {
             <Select
               labelId="preview-choose-layout"
               label="Choose layout"
-              value={activeSimulatorLayoutId ?? (activeLayout?.id ?? "")}
+              value={activeSimulatorLayoutId ?? activeLayout?.id ?? ""}
               onChange={(e) => setActiveSimulatorLayout(e.target.value || null)}
             >
               {simulatorLayouts.map((layout) => (

@@ -8,14 +8,9 @@ export interface DeviceTransport {
   close(): Promise<void> | void;
 }
 
-interface TauriInvoke {
-  <T>(command: string, args?: Record<string, unknown>): Promise<T>;
-}
+type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
 
-async function invoke<T>(
-  command: string,
-  args?: Record<string, unknown>,
-): Promise<T> {
+async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
   return (tauriInvoke as TauriInvoke)<T>(command, args);
 }

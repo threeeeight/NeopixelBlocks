@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from "react";
 import {
+  Button,
   Dialog,
-  DialogTitle,
-  DialogContent,
   DialogActions,
+  DialogContent,
+  DialogTitle,
   TextField,
-  Button
 } from "@mui/material";
+import type React from "react";
+import { useEffect, useState } from "react";
 
 interface InputDialogProps {
   open: boolean;
@@ -23,7 +24,7 @@ const InputDialog: React.FC<InputDialogProps> = ({
   onSubmit,
   title,
   label,
-  defaultValue = ""
+  defaultValue = "",
 }) => {
   const [value, setValue] = useState(defaultValue);
 

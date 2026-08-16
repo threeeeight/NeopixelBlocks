@@ -1,15 +1,9 @@
 import { Box, Button, Typography } from "@mui/material";
-import TabPanel from "./TabPanel";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
+import TabPanel from "./TabPanel";
 
-const LedAddressing = ({
-  tabValue,
-  index,
-}: {
-  tabValue: number;
-  index: number;
-}) => {
+const LedAddressing = ({ tabValue, index }: { tabValue: number; index: number }) => {
   const { t } = useTranslation();
   const [layout, setLayout] = useState<"line" | "circle" | "matrix">("line");
   return (
@@ -90,9 +84,7 @@ const LedAddressing = ({
               </Fragment>
             ))}
           </Box>
-          <Typography variant="body2">
-            {t("lineLayoutDescription")}
-          </Typography>
+          <Typography variant="body2">{t("lineLayoutDescription")}</Typography>
         </Box>
       )}
 
@@ -146,9 +138,7 @@ const LedAddressing = ({
               );
             })}
           </Box>
-          <Typography variant="body2">
-            {t("circleLayoutDescription")}
-          </Typography>
+          <Typography variant="body2">{t("circleLayoutDescription")}</Typography>
         </Box>
       )}
 
@@ -193,9 +183,7 @@ const LedAddressing = ({
               </Box>
             ))}
           </Box>
-          <Typography variant="body2">
-            {t("matrixLayoutDescription")}
-          </Typography>
+          <Typography variant="body2">{t("matrixLayoutDescription")}</Typography>
         </Box>
       )}
 

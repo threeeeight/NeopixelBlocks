@@ -1,2 +1,4 @@
 #!/bin/sh
-npm --prefix app run verify
+npm --prefix app run lint
+npm --prefix app run build
+npm --prefix app test

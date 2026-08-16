@@ -1,12 +1,13 @@
 // Header.tsx
-import * as React from "react";
+
+import { Settings } from "@mui/icons-material";
+import { IconButton } from "@mui/material";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
-import { Settings } from "@mui/icons-material";
+import type * as React from "react";
 import useAppStore from "../stores/app";
-import { IconButton } from "@mui/material";
 
 const Header: React.FC = () => {
   const showSettings = useAppStore((state) => state.showSettings);
@@ -28,10 +29,7 @@ const Header: React.FC = () => {
         </Box>
         <Box flex={1}></Box>
         <Box>
-          <IconButton
-            onClick={toggleShowSettings}
-            color={showSettings ? "primary" : "inherit"}
-          >
+          <IconButton onClick={toggleShowSettings} color={showSettings ? "primary" : "inherit"}>
             <Settings />
           </IconButton>
         </Box>

@@ -1,2 +1,2 @@
 #!/bin/sh
-npm --prefix app run verify
+npm --prefix app exec lint-staged -- --cwd app

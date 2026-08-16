@@ -1,8 +1,6 @@
 export function downloadJSON(data: unknown, filename: string) {
   // Ensure .json suffix
-  const safeFilename = filename.toLowerCase().endsWith(".json")
-    ? filename
-    : `${filename}.json`;
+  const safeFilename = filename.toLowerCase().endsWith(".json") ? filename : `${filename}.json`;
 
   const json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: "application/json" });

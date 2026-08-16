@@ -1,16 +1,16 @@
+import { Delete } from "@mui/icons-material";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
   List,
   ListItem,
   ListItemButton,
   ListItemText,
-  IconButton,
 } from "@mui/material";
-import { Delete } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import ExamplesChooser from "./ExampleChooser";
 
@@ -47,11 +47,7 @@ const FileBrowserDialog = ({
               key={file.id}
               disablePadding
               secondaryAction={
-                <IconButton
-                  edge="end"
-                  onClick={(e) => onDeleteFile(file.id, e)}
-                  size="small"
-                >
+                <IconButton edge="end" onClick={(e) => onDeleteFile(file.id, e)} size="small">
                   <Delete />
                 </IconButton>
               }
