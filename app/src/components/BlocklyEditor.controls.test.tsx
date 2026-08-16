@@ -77,6 +77,9 @@ const mocks = vi.hoisted(() => {
     nativeSerial: false,
     requestWebSerialPort: vi.fn(),
     listNativeSerialPorts: vi.fn(),
+    generateArduinoSketch: vi.fn(),
+    sketchFilename: vi.fn((name: string) => `${name}.ino`),
+    downloadText: vi.fn(),
   };
 });
 
@@ -111,6 +114,16 @@ vi.mock("blockly/javascript", () => ({
     forBlock: {},
     workspaceToCode: mocks.workspaceToCode,
   },
+}));
+
+vi.mock("./blockly/arduinoGenerator", () => ({
+  generateArduinoSketch: mocks.generateArduinoSketch,
+  sketchFilename: mocks.sketchFilename,
+}));
+
+vi.mock("../utils/download", () => ({
+  downloadJSON: vi.fn(),
+  downloadText: mocks.downloadText,
 }));
 
 vi.mock("blockly/blocks", () => ({}));
@@ -148,6 +161,8 @@ describe("BlocklyEditor controls", () => {
     mocks.nativeSerial = false;
     mocks.requestWebSerialPort.mockResolvedValue({ id: "port" });
     mocks.listNativeSerialPorts.mockResolvedValue([]);
+    mocks.generateArduinoSketch.mockReturnValue("#include <Adafruit_NeoPixel.h>\n");
+    mocks.store.getActiveFile.mockReturnValue({ id: "file-1", name: "Chase" });
   });
 
   afterEach(() => {
@@ -333,6 +348,26 @@ describe("BlocklyEditor controls", () => {
       expect(screen.getByText("upload_choose_connection")).toBeTruthy();
     });
     expect(mocks.store.queueSend).not.toHaveBeenCalled();
+  });
+
+  it("exports Arduino C++ from the current workspace and strip config", () => {
+    mocks.generateArduinoSketch.mockReturnValue("void loop() {\n  strip.show();\n}\n");
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_export_arduino" }));
+
+    expect(mocks.generateArduinoSketch).toHaveBeenCalledWith(mocks.workspace, {
+      pin: 2,
+      pixelCount: 64,
+      colorOrder: "GRB",
+    });
+    expect(screen.getByText(/strip\.show/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "download_ino" }));
+    expect(mocks.downloadText).toHaveBeenCalledWith(
+      "void loop() {\n  strip.show();\n}\n",
+      "Chase.ino",
+    );
   });
 
   it("opens settings from the settings cog", () => {

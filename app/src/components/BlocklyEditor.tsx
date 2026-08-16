@@ -7,6 +7,7 @@ import "blockly/blocks";
 import {
   Circle,
   Close,
+  Code,
   MapOutlined,
   PlayArrow,
   PlayCircleOutline,
@@ -25,7 +26,9 @@ import {
   type ConnectionMode,
   isNativeSerialAvailable,
 } from "../utils/connectionModes";
-import { downloadJSON } from "../utils/download";
+import { downloadJSON, downloadText } from "../utils/download";
+import ArduinoExportDialog from "./ArduinoExportDialog";
+import { generateArduinoSketch, sketchFilename } from "./blockly/arduinoGenerator";
 import toolboxXmlString from "./blockly/toolbox";
 import DeviceActionButton from "./DeviceActionButton";
 import EditorTabBar from "./EditorTabBar";
@@ -218,6 +221,9 @@ const BlocklyEditor = () => {
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const shouldStopRef = useRef(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [arduinoExport, setArduinoExport] = useState<{ code: string; filename: string } | null>(
+    null,
+  );
 
   // Subscribe to store
   const ip = useAppStore((state) => state.ip);
@@ -352,6 +358,13 @@ const BlocklyEditor = () => {
   const handleStop = () => {
     shouldStopRef.current = true;
     console.log("Stop requested");
+  };
+
+  const exportArduino = () => {
+    if (!workspace.current) return;
+    const filename = sketchFilename(getActiveFile()?.name ?? "program");
+    const code = generateArduinoSketch(workspace.current, deviceStripConfig);
+    setArduinoExport({ code, filename });
   };
 
   const uploadCode = async () => {
@@ -701,6 +714,18 @@ const BlocklyEditor = () => {
               tooltip={t("tooltip_upload")}
             />
           )}
+          {!isRunning && (
+            <Tooltip title={t("tooltip_export_arduino")}>
+              <Button
+                aria-label={t("tooltip_export_arduino")}
+                onClick={exportArduino}
+                startIcon={<Code />}
+                variant="outlined"
+              >
+                {t("export_arduino")}
+              </Button>
+            </Tooltip>
+          )}
         </Box>
         <Box flex={1} />
         <Box display={"flex"} alignItems="center" gap={2}>
@@ -752,6 +777,16 @@ const BlocklyEditor = () => {
         onClose={() => setShowFileDialog(false)}
         onOpenFile={handleOpenFile}
         onDeleteFile={handleDeleteFile}
+      />
+      <ArduinoExportDialog
+        code={arduinoExport?.code ?? ""}
+        filename={arduinoExport?.filename ?? "program.ino"}
+        onClose={() => setArduinoExport(null)}
+        onDownload={() => {
+          if (!arduinoExport) return;
+          downloadText(arduinoExport.code, arduinoExport.filename);
+        }}
+        open={arduinoExport !== null}
       />
       <UploadDialog
         open={connectionDialogAction !== null}
