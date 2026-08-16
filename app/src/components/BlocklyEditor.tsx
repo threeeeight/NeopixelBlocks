@@ -17,11 +17,19 @@ import {
 
 import { Box, Button, Chip, IconButton, Tooltip, useMediaQuery } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import { requestWebSerialPort } from "../serialUpload";
 import useAppStore from "../stores/app";
+import {
+  type ConnectionChoice,
+  type ConnectionMode,
+  isNativeSerialAvailable,
+} from "../utils/connectionModes";
 import { downloadJSON } from "../utils/download";
 import toolboxXmlString from "./blockly/toolbox";
+import DeviceActionButton from "./DeviceActionButton";
 import EditorTabBar from "./EditorTabBar";
 import FileBrowserDialog from "./FileBrowserDialog";
+import UploadDialog from "./UploadDialog";
 
 const updateBuiltInPixelVariableAssignments = (workspace: Blockly.WorkspaceSvg) => {
   workspace.getAllBlocks(false).forEach((block) => {
@@ -199,6 +207,14 @@ const BlocklyEditor = () => {
   const [isMinimapMinimized, setIsMinimapMinimized] = useState(isMobile);
   const [isRunning, setIsRunning] = useState(false);
   const [showFileDialog, setShowFileDialog] = useState(false);
+  const [connectionDialogAction, setConnectionDialogAction] = useState<"run" | "upload" | null>(
+    null,
+  );
+  const [connectionDialogInitialMode, setConnectionDialogInitialMode] = useState<
+    ConnectionMode | undefined
+  >(undefined);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const shouldStopRef = useRef(false);
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -217,7 +233,11 @@ const BlocklyEditor = () => {
   const getFile = useAppStore((state) => state.getFile);
   const deleteFile = useAppStore((state) => state.deleteFile);
   const queueSend = useAppStore((state) => state.queueSend);
+  const connectDevice = useAppStore((state) => state.connectDevice);
+  const ensureDeviceConnection = useAppStore((state) => state.ensureDeviceConnection);
   const connectionStatus = useAppStore((state) => state.connectionStatus);
+  const connectionType = useAppStore((state) => state.connectionType);
+  const serialPort = useAppStore((state) => state.serialPort);
   const setShowSettings = useAppStore((state) => state.setShowSettings);
   const init = useAppStore((state) => state.init);
   const doPing = useAppStore((state) => state.doPing);
@@ -331,6 +351,73 @@ const BlocklyEditor = () => {
   const handleStop = () => {
     shouldStopRef.current = true;
     console.log("Stop requested");
+  };
+
+  const uploadCode = async () => {
+    setUploadMode(true);
+    try {
+      const code = prependPixelCountVariables(
+        javascriptGenerator.workspaceToCode(workspace.current!),
+        deviceStripConfig.pixelCount,
+      );
+      await queueSend({ cmd: "saveJS", code, id: 1 });
+    } finally {
+      setUploadMode(false);
+    }
+  };
+
+  const startDeviceAction = async (action: "run" | "upload") => {
+    setConnectionError(null);
+    if (connectionStatus === "connected" || (await ensureDeviceConnection())) {
+      if (action === "run") {
+        await handleRun();
+      } else {
+        await uploadCode();
+      }
+      return;
+    }
+    setConnectionDialogInitialMode(undefined);
+    setConnectionDialogAction(action);
+  };
+
+  const startDeviceActionWithMode = async (action: "run" | "upload", mode: ConnectionMode) => {
+    setConnectionError(null);
+    try {
+      if (mode === "websocket") {
+        if (!ip) {
+          setConnectionDialogInitialMode("websocket");
+          setConnectionDialogAction(action);
+          return;
+        }
+        await connectDevice({ mode: "websocket" });
+      } else if (isNativeSerialAvailable()) {
+        if (!serialPort) {
+          setConnectionDialogInitialMode("serial");
+          setConnectionDialogAction(action);
+          return;
+        }
+        await connectDevice({ mode: "serial", path: serialPort });
+      } else {
+        const port = await requestWebSerialPort();
+        await connectDevice({ mode: "serial", port });
+      }
+
+      if (action === "run") {
+        await handleRun();
+      } else {
+        await uploadCode();
+      }
+    } catch (error: unknown) {
+      const name = error instanceof DOMException ? error.name : "";
+      if (name === "NotFoundError" || name === "AbortError") return;
+      setConnectionError(error instanceof Error ? error.message : String(error));
+      setConnectionDialogInitialMode(mode);
+      setConnectionDialogAction(action);
+    }
+  };
+
+  const startRun = () => {
+    void startDeviceAction("run");
   };
 
   const handleRun = async () => {
@@ -557,27 +644,24 @@ const BlocklyEditor = () => {
     }
   }, [simulatorStopRequested, clearSimulatorStopRequest]);
 
-  const handleUpload = async () => {
+  const handleConnectionChoice = async (choice: ConnectionChoice) => {
+    const action = connectionDialogAction;
+    setIsConnecting(true);
+    setConnectionError(null);
     try {
-      // Enable upload mode for synchronous code generation
-      setUploadMode(true);
-
-      const code = prependPixelCountVariables(
-        javascriptGenerator.workspaceToCode(workspace.current!),
-        deviceStripConfig.pixelCount,
-      );
-      console.log("Upload code:", code);
-
-      // Send the code to the device - the code is now synchronous
-      // and can be executed directly on the device
-      await queueSend({ cmd: "saveJS", code: code });
-
-      console.log("Upload completed");
-    } catch (error: any) {
-      console.error("Upload error:", error);
+      await connectDevice(choice);
+      if (action === "upload") {
+        await uploadCode();
+      } else if (action === "run") {
+        await handleRun();
+      }
+      setConnectionDialogAction(null);
+      setConnectionDialogInitialMode(undefined);
+    } catch (error: unknown) {
+      console.error("Connection error:", error);
+      setConnectionError(error instanceof Error ? error.message : String(error));
     } finally {
-      // Restore normal async mode
-      setUploadMode(false);
+      setIsConnecting(false);
     }
   };
 
@@ -700,17 +784,18 @@ const BlocklyEditor = () => {
             </Tooltip>
           )}
           {!isRunning && (
-            <Tooltip title={t("tooltip_run")}>
-              <Button
-                onClick={handleRun}
-                color="primary"
-                disabled={connectionStatus !== "connected" || isRunning}
-                startIcon={<PlayArrow />}
-                variant="outlined"
-              >
-                {t("run")}
-              </Button>
-            </Tooltip>
+            <DeviceActionButton
+              connectionType={connectionType}
+              disabled={isRunning}
+              ip={ip}
+              label={t("run")}
+              menuAriaLabel={`${t("tooltip_choose_connection")} (${t("run")})`}
+              onClick={startRun}
+              onSelectMode={(mode) => void startDeviceActionWithMode("run", mode)}
+              serialPort={serialPort}
+              startIcon={<PlayArrow />}
+              tooltip={t("tooltip_run")}
+            />
           )}
           {isRunning && (
             <Tooltip title={t("tooltip_stop")}>
@@ -720,23 +805,28 @@ const BlocklyEditor = () => {
             </Tooltip>
           )}
           {!isRunning && (
-            <Tooltip title={t("tooltip_upload")}>
-              <Button
-                onClick={handleUpload}
-                color="primary"
-                startIcon={<UploadFile />}
-                variant="outlined"
-              >
-                {t("upload")}
-              </Button>
-            </Tooltip>
+            <DeviceActionButton
+              connectionType={connectionType}
+              ip={ip}
+              label={t("upload")}
+              menuAriaLabel={`${t("tooltip_choose_connection")} (${t("upload")})`}
+              onClick={() => void startDeviceAction("upload")}
+              onSelectMode={(mode) => void startDeviceActionWithMode("upload", mode)}
+              serialPort={serialPort}
+              startIcon={<UploadFile />}
+              tooltip={t("tooltip_upload")}
+            />
           )}
         </Box>
         <Box flex={1} />
         <Box display={"flex"} alignItems="center" gap={2}>
           <Chip
             icon={<Circle sx={{ fontSize: 12 }} />}
-            label={`${ip || t("no_ip_address_configured")} • ${t(`connection_status_${connectionStatus}`)}`}
+            label={`${
+              connectionType === "serial"
+                ? serialPort || t("upload_via_serial")
+                : ip || t("no_ip_address_configured")
+            } • ${t(`connection_status_${connectionStatus}`)}`}
             color={getStatusColor(connectionStatus)}
             onClick={() => setShowSettings(true)}
             size="small"
@@ -778,6 +868,21 @@ const BlocklyEditor = () => {
         onClose={() => setShowFileDialog(false)}
         onOpenFile={handleOpenFile}
         onDeleteFile={handleDeleteFile}
+      />
+      <UploadDialog
+        open={connectionDialogAction !== null}
+        ip={ip}
+        initialMode={connectionDialogInitialMode}
+        confirmLabel={t(connectionDialogAction === "run" ? "run" : "upload")}
+        uploading={isConnecting}
+        error={connectionError}
+        onClose={() => {
+          if (!isConnecting) {
+            setConnectionDialogAction(null);
+            setConnectionDialogInitialMode(undefined);
+          }
+        }}
+        onConfirm={handleConnectionChoice}
       />
 
       <Box

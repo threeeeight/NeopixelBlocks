@@ -34,7 +34,11 @@ const mocks = vi.hoisted(() => {
     getFile: vi.fn(),
     deleteFile: vi.fn(),
     queueSend: vi.fn().mockResolvedValue(undefined),
+    connectDevice: vi.fn().mockResolvedValue(undefined),
+    ensureDeviceConnection: vi.fn().mockResolvedValue(false),
     connectionStatus: "connected",
+    connectionType: "websocket" as "websocket" | "serial",
+    serialPort: null,
     reconnect: vi.fn(),
     init: vi.fn(),
     doPing: vi.fn(),
@@ -69,6 +73,10 @@ const mocks = vi.hoisted(() => {
     setUploadMode: vi.fn(),
     prependPixelCountVariables: vi.fn((code: string) => code),
     ensurePixelCountVariables: vi.fn(),
+    modes: ["websocket", "serial"] as Array<"websocket" | "serial">,
+    nativeSerial: false,
+    requestWebSerialPort: vi.fn(),
+    listNativeSerialPorts: vi.fn(),
   };
 });
 
@@ -113,12 +121,33 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+vi.mock("../utils/connectionModes", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../utils/connectionModes")>();
+  return {
+    ...actual,
+    getAvailableConnectionModes: () => mocks.modes,
+    isNativeSerialAvailable: () => mocks.nativeSerial,
+  };
+});
+
+vi.mock("../serialUpload", () => ({
+  requestWebSerialPort: mocks.requestWebSerialPort,
+  listNativeSerialPorts: mocks.listNativeSerialPorts,
+}));
+
 describe("BlocklyEditor controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.workspaceToCode.mockReturnValue("");
     mocks.store.ip = "";
     mocks.store.connectionStatus = "connected";
+    mocks.store.connectionType = "websocket";
+    mocks.store.ensureDeviceConnection.mockResolvedValue(false);
+    mocks.store.serialPort = null;
+    mocks.modes = ["websocket", "serial"];
+    mocks.nativeSerial = false;
+    mocks.requestWebSerialPort.mockResolvedValue({ id: "port" });
+    mocks.listNativeSerialPorts.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -165,7 +194,7 @@ describe("BlocklyEditor controls", () => {
     expect(screen.getByRole("button", { name: "tooltip_run" })).toBeTruthy();
   });
 
-  it("uploads generated code and restores normal generation mode", async () => {
+  it("uploads generated code over the remembered connection", async () => {
     mocks.workspaceToCode.mockReturnValue("setPixelColor(0, 255, 0, 0);");
 
     render(<BlocklyEditor />);
@@ -175,14 +204,116 @@ describe("BlocklyEditor controls", () => {
       expect(mocks.store.queueSend).toHaveBeenCalledWith({
         cmd: "saveJS",
         code: "setPixelColor(0, 255, 0, 0);",
+        id: 1,
       });
     });
+    expect(screen.queryByText("upload_choose_connection")).toBeNull();
+    expect(mocks.store.connectDevice).not.toHaveBeenCalled();
     expect(mocks.setUploadMode).toHaveBeenNthCalledWith(1, true);
     expect(mocks.setUploadMode).toHaveBeenLastCalledWith(false);
     expect(mocks.prependPixelCountVariables).toHaveBeenCalledWith(
       "setPixelColor(0, 255, 0, 0);",
       64,
     );
+  });
+
+  it("exposes Wi-Fi and USB serial from the Run chevron when both are available", () => {
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_choose_connection (run)" }));
+
+    expect(screen.getByRole("menuitem", { name: /upload_via_websocket/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /upload_via_serial/ })).toBeTruthy();
+  });
+
+  it("switches to Wi-Fi from the Run menu then runs", async () => {
+    mocks.store.ip = "10.0.0.8";
+    mocks.store.connectionType = "serial";
+    mocks.workspaceToCode.mockReturnValue("await setPixelColor(1, 2, 3, 4);");
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_choose_connection (run)" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /upload_via_websocket/ }));
+
+    await waitFor(() => {
+      expect(mocks.store.connectDevice).toHaveBeenCalledWith({ mode: "websocket" });
+    });
+    await waitFor(() => {
+      expect(mocks.store.queueSend).toHaveBeenCalledWith({
+        cmd: "setPixelColor",
+        index: 1,
+        r: 2,
+        g: 3,
+        b: 4,
+      });
+    });
+    expect(mocks.store.run).toHaveBeenCalledOnce();
+  });
+
+  it("switches to USB serial from the Upload menu then uploads", async () => {
+    mocks.store.ip = "10.0.0.8";
+    mocks.workspaceToCode.mockReturnValue("setPixelColor(0, 255, 0, 0);");
+    mocks.requestWebSerialPort.mockResolvedValue({ id: "port" });
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_choose_connection (upload)" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /upload_via_serial/ }));
+
+    await waitFor(() => {
+      expect(mocks.requestWebSerialPort).toHaveBeenCalledOnce();
+      expect(mocks.store.connectDevice).toHaveBeenCalledWith({
+        mode: "serial",
+        port: { id: "port" },
+      });
+    });
+    await waitFor(() => {
+      expect(mocks.store.queueSend).toHaveBeenCalledWith({
+        cmd: "saveJS",
+        code: "setPixelColor(0, 255, 0, 0);",
+        id: 1,
+      });
+    });
+  });
+
+  it("opens the chooser when Wi-Fi is picked without an IP", async () => {
+    mocks.store.ip = "";
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_choose_connection (run)" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /upload_via_websocket/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText("upload_choose_connection")).toBeTruthy();
+    });
+    expect(mocks.store.connectDevice).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "upload_via_websocket" }).className).toContain(
+      "Mui-selected",
+    );
+  });
+
+  it("asks for a connection when Upload is clicked while disconnected", async () => {
+    mocks.store.connectionStatus = "disconnected";
+    mocks.store.ensureDeviceConnection.mockResolvedValue(false);
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_upload" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("upload_choose_connection")).toBeTruthy();
+    });
+    expect(mocks.store.queueSend).not.toHaveBeenCalled();
+  });
+
+  it("asks for a connection when Run is clicked while disconnected", async () => {
+    mocks.store.connectionStatus = "disconnected";
+    mocks.store.ensureDeviceConnection.mockResolvedValue(false);
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_run" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("upload_choose_connection")).toBeTruthy();
+    });
+    expect(mocks.store.queueSend).not.toHaveBeenCalled();
   });
 
   it("opens settings from the settings cog", () => {

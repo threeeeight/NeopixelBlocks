@@ -1,16 +1,31 @@
 import { v4 as uuidv4 } from "uuid";
 import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
+import SerialQueue from "../SerialQueue";
+import { getGrantedWebSerialPort } from "../serialUpload";
+import TauriSerialQueue from "../TauriSerialQueue";
 import { type DeviceTransport, shouldUseNativeTransport, TauriWSQueue } from "../TauriWSQueue";
+import type { ConnectionChoice, ConnectionMode } from "../utils/connectionModes";
 import WSQueue from "../WSQueue";
 import chase from "./examples/chase.json";
 import type { FileExport } from "./fileExport";
 
-let wsQueue: DeviceTransport | null = null;
+let deviceTransport: DeviceTransport | null = null;
 
 function createWsQueue(ip: string): DeviceTransport {
   const url = `ws://${ip}/ws`;
   return shouldUseNativeTransport() ? new TauriWSQueue(url) : new WSQueue(url);
+}
+
+async function replaceTransport(next: DeviceTransport | null) {
+  if (deviceTransport) {
+    try {
+      await deviceTransport.close();
+    } catch {
+      // The previous transport may already be closed.
+    }
+  }
+  deviceTransport = next;
 }
 
 // File interface - persisted data
@@ -91,6 +106,8 @@ function parseStripConfig(value: Record<string, unknown>): StripConfig {
 // Store shape with both state and actions
 export type AppState = {
   ip: string | null;
+  connectionType: ConnectionMode;
+  serialPort: string | null;
   showSettings: boolean;
   showPreview: boolean;
   showSchool: boolean;
@@ -146,6 +163,8 @@ export type AppState = {
   simulatorRunRequested: number;
   simulatorStopRequested: number;
   reconnect: () => void;
+  connectDevice: (choice: ConnectionChoice) => Promise<void>;
+  ensureDeviceConnection: () => Promise<boolean>;
 
   doPing: () => void;
   queueSend: (data: any) => void;
@@ -179,6 +198,8 @@ const useAppStore = create<AppState>()(
     persist(
       (set, get) => ({
         ip: "",
+        connectionType: "websocket",
+        serialPort: null,
         showSettings: false,
         showPreview: false,
         showSchool: false,
@@ -226,11 +247,7 @@ const useAppStore = create<AppState>()(
         deviceStripConfigError: null,
 
         init: () => {
-          const ip = get().ip;
-          if (ip) {
-            wsQueue = createWsQueue(ip);
-            get().doPing();
-          }
+          void get().reconnect();
           const oldPingIntervalId = get().pingIntervalId;
           if (oldPingIntervalId) {
             clearInterval(oldPingIntervalId);
@@ -372,57 +389,125 @@ const useAppStore = create<AppState>()(
         // };
 
         reconnect: async () => {
-          const ip = get().ip;
-          if (!ip) {
-            set({ connectionStatus: "disconnected" });
-            return;
-          }
-          const success = await wsQueue?.updateUrl(`ws://${ip}/ws`);
-          if (success) {
-            get().doPing();
-          } else {
-            console.log("could not reconnect");
-          }
-        },
-
-        doPing: async () => {
-          set({ connectionStatus: "checking" });
-          if (!wsQueue) {
-            const ip = get().ip;
+          try {
+            const { connectionType, ip, serialPort } = get();
+            if (connectionType === "serial") {
+              if (shouldUseNativeTransport() && serialPort) {
+                await get().connectDevice({ mode: "serial", path: serialPort });
+                return;
+              }
+              const port = await getGrantedWebSerialPort();
+              if (port) {
+                await get().connectDevice({ mode: "serial", port });
+                return;
+              }
+              if (deviceTransport) {
+                await get().doPing();
+                return;
+              }
+              set({ connectionStatus: "disconnected" });
+              return;
+            }
             if (!ip) {
               set({ connectionStatus: "disconnected" });
               return;
             }
-            wsQueue = createWsQueue(ip);
+            await get().connectDevice({ mode: "websocket" });
+          } catch {
+            set({ connectionStatus: "disconnected" });
           }
-          const success = await wsQueue.ping();
-          set({ connectionStatus: success ? "connected" : "disconnected" });
         },
-        queueSend: async (data) => {
-          if (!wsQueue) {
+
+        connectDevice: async (choice) => {
+          if (choice.mode === "websocket") {
             const ip = get().ip;
             if (!ip) {
               throw new Error("No microcontroller IP address configured");
             }
-            wsQueue = createWsQueue(ip);
+            set({ connectionType: "websocket" });
+            await replaceTransport(createWsQueue(ip));
+          } else if ("path" in choice) {
+            set({ connectionType: "serial", serialPort: choice.path });
+            await replaceTransport(new TauriSerialQueue(choice.path));
+          } else {
+            set({ connectionType: "serial" });
+            await replaceTransport(new SerialQueue(choice.port));
           }
-          await wsQueue.queueSend(data);
+          await get().doPing();
+          if (get().connectionStatus !== "connected") {
+            throw new Error("Could not connect to the device");
+          }
         },
-        fetchDeviceStripConfig: async () => {
-          if (!wsQueue) {
-            const ip = get().ip;
-            if (!ip) {
-              set({
-                deviceStripConfigStatus: "error",
-                deviceStripConfigError: "Set the device IP address first",
-              });
+
+        ensureDeviceConnection: async () => {
+          if (deviceTransport) {
+            if (get().connectionStatus === "connected") return true;
+            await get().doPing();
+            return deviceTransport !== null;
+          }
+
+          try {
+            const { connectionType, ip, serialPort } = get();
+            if (connectionType === "websocket" && ip) {
+              await get().connectDevice({ mode: "websocket" });
+              return true;
+            }
+            if (connectionType === "serial") {
+              if (shouldUseNativeTransport() && serialPort) {
+                await get().connectDevice({ mode: "serial", path: serialPort });
+                return true;
+              }
+              const port = await getGrantedWebSerialPort();
+              if (port) {
+                await get().connectDevice({ mode: "serial", port });
+                return true;
+              }
+            }
+          } catch {
+            return false;
+          }
+
+          return false;
+        },
+
+        doPing: async () => {
+          set({ connectionStatus: "checking" });
+          if (!deviceTransport) {
+            const { connectionType, ip, serialPort } = get();
+            if (connectionType === "serial") {
+              if (shouldUseNativeTransport() && serialPort) {
+                deviceTransport = new TauriSerialQueue(serialPort);
+              } else {
+                set({ connectionStatus: "disconnected" });
+                return;
+              }
+            } else if (ip) {
+              deviceTransport = createWsQueue(ip);
+            } else {
+              set({ connectionStatus: "disconnected" });
               return;
             }
-            wsQueue = createWsQueue(ip);
+          }
+          const success = await deviceTransport.ping();
+          set({ connectionStatus: success ? "connected" : "disconnected" });
+        },
+        queueSend: async (data) => {
+          if (!deviceTransport) {
+            throw new Error("Choose a device connection first");
+          }
+          await deviceTransport.queueSend(data);
+        },
+        fetchDeviceStripConfig: async () => {
+          if (!deviceTransport) {
+            set({
+              deviceStripConfigStatus: "error",
+              deviceStripConfigError: "Choose a device connection first",
+            });
+            return;
           }
           set({ deviceStripConfigStatus: "loading", deviceStripConfigError: null });
           try {
-            const response = await wsQueue.request({ cmd: "getStripConfig" });
+            const response = await deviceTransport.request({ cmd: "getStripConfig" });
             set({
               deviceStripConfig: parseStripConfig(response),
               deviceStripConfigStatus: "idle",
@@ -444,20 +529,16 @@ const useAppStore = create<AppState>()(
             });
             return false;
           }
-          if (!wsQueue) {
-            const ip = get().ip;
-            if (!ip) {
-              set({
-                deviceStripConfigStatus: "error",
-                deviceStripConfigError: "Set the device IP address first",
-              });
-              return false;
-            }
-            wsQueue = createWsQueue(ip);
+          if (!deviceTransport) {
+            set({
+              deviceStripConfigStatus: "error",
+              deviceStripConfigError: "Choose a device connection first",
+            });
+            return false;
           }
           set({ deviceStripConfigStatus: "saving", deviceStripConfigError: null });
           try {
-            const response = await wsQueue.request({
+            const response = await deviceTransport.request({
               cmd: "setStripConfig",
               ...config,
             });
@@ -698,9 +779,13 @@ const useAppStore = create<AppState>()(
       }),
       {
         name: "app-storage",
-        version: 8,
+        version: 9,
         migrate: (persistedState: any, version: number) => {
           const s = persistedState as any;
+          if (version < 9) {
+            if (s.connectionType == null) s.connectionType = "websocket";
+            if (s.serialPort === undefined) s.serialPort = null;
+          }
           // v7 -> v8: simulator only updates display on show() - add pending buffer
           if (version < 8) {
             const leds = s.simulatorLeds;
