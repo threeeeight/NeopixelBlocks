@@ -7,7 +7,6 @@ import "blockly/blocks";
 import {
   Circle,
   Close,
-  Code,
   MapOutlined,
   PlayArrow,
   PlayCircleOutline,
@@ -708,23 +707,12 @@ const BlocklyEditor = () => {
               label={t("upload")}
               menuAriaLabel={`${t("tooltip_choose_connection")} (${t("upload")})`}
               onClick={() => void startDeviceAction("upload")}
+              onExportArduino={exportArduino}
               onSelectMode={(mode) => void startDeviceActionWithMode("upload", mode)}
               serialPort={serialPort}
               startIcon={<UploadFile />}
               tooltip={t("tooltip_upload")}
             />
-          )}
-          {!isRunning && (
-            <Tooltip title={t("tooltip_export_arduino")}>
-              <Button
-                aria-label={t("tooltip_export_arduino")}
-                onClick={exportArduino}
-                startIcon={<Code />}
-                variant="outlined"
-              >
-                {t("export_arduino")}
-              </Button>
-            </Tooltip>
           )}
         </Box>
         <Box flex={1} />

@@ -351,10 +351,11 @@ describe("BlocklyEditor controls", () => {
   });
 
   it("exports Arduino C++ from the current workspace and strip config", () => {
-    mocks.generateArduinoSketch.mockReturnValue("void loop() {\n  strip.show();\n}\n");
+    mocks.generateArduinoSketch.mockReturnValue("void setup() {\n  strip.show();\n}\n");
 
     render(<BlocklyEditor />);
-    fireEvent.click(screen.getByRole("button", { name: "tooltip_export_arduino" }));
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_choose_connection (upload)" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /export_arduino/ }));
 
     expect(mocks.generateArduinoSketch).toHaveBeenCalledWith(mocks.workspace, {
       pin: 2,
@@ -365,7 +366,7 @@ describe("BlocklyEditor controls", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "download_ino" }));
     expect(mocks.downloadText).toHaveBeenCalledWith(
-      "void loop() {\n  strip.show();\n}\n",
+      "void setup() {\n  strip.show();\n}\n",
       "Chase.ino",
     );
   });

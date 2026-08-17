@@ -78,6 +78,18 @@ describe("SerialQueue", () => {
     await queue.close();
   });
 
+  it("retries ping until the firmware replies after boot noise", async () => {
+    const encoder = new TextEncoder();
+    const { port } = createMockPort([
+      encoder.encode("Starting NeopixelCommander\n"),
+      encoder.encode('{"status":"ok","message":"pong"}\n'),
+    ]);
+    const queue = new SerialQueue(port);
+
+    await expect(queue.ping()).resolves.toBe(true);
+    await queue.close();
+  });
+
   it("treats LED commands as success when no error arrives", async () => {
     vi.useFakeTimers();
     const { port, written } = createMockPort([]);

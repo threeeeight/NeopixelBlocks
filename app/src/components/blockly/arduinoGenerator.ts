@@ -175,10 +175,10 @@ void setup() {
   strip.clear();
   strip.show();
   randomSeed(analogRead(0));
-}
+${body ? `\n${body}` : ""}}
 
 void loop() {
-${body}}
+}
 `;
   }
 

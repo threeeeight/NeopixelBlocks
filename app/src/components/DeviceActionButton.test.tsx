@@ -65,6 +65,24 @@ describe("DeviceActionButton", () => {
     ).not.toBe("true");
   });
 
+  it("adds Arduino export to the menu when a handler is provided", () => {
+    const onExportArduino = vi.fn();
+    renderButton({ onExportArduino });
+
+    fireEvent.click(screen.getByRole("button", { name: "choose-run" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /export_arduino/ }));
+
+    expect(onExportArduino).toHaveBeenCalledOnce();
+  });
+
+  it("omits Arduino export from the menu by default", () => {
+    renderButton();
+
+    fireEvent.click(screen.getByRole("button", { name: "choose-run" }));
+
+    expect(screen.queryByRole("menuitem", { name: /export_arduino/ })).toBeNull();
+  });
+
   it("marks the remembered connection as selected", () => {
     renderButton({ connectionType: "serial", serialPort: "/dev/ttyUSB0" });
 

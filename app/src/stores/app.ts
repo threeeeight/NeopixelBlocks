@@ -11,6 +11,7 @@ import chase from "./examples/chase.json";
 import type { FileExport } from "./fileExport";
 
 let deviceTransport: DeviceTransport | null = null;
+let transportMode: ConnectionMode | null = null;
 
 function createWsQueue(ip: string): DeviceTransport {
   const url = `ws://${ip}/ws`;
@@ -24,7 +25,7 @@ function createWsQueue(ip: string): DeviceTransport {
   });
 }
 
-async function replaceTransport(next: DeviceTransport | null) {
+async function replaceTransport(next: DeviceTransport | null, mode: ConnectionMode | null) {
   if (deviceTransport) {
     try {
       await deviceTransport.close();
@@ -33,6 +34,7 @@ async function replaceTransport(next: DeviceTransport | null) {
     }
   }
   deviceTransport = next;
+  transportMode = mode;
 }
 
 // File interface - persisted data
@@ -254,6 +256,7 @@ const useAppStore = create<AppState>()(
         deviceStripConfigError: null,
 
         init: () => {
+          set({ connectionStatus: "unknown" });
           void get().reconnect();
           const oldPingIntervalId = get().pingIntervalId;
           if (oldPingIntervalId) {
@@ -432,33 +435,33 @@ const useAppStore = create<AppState>()(
               throw new Error("No microcontroller IP address configured");
             }
             set({ connectionType: "websocket" });
-            await replaceTransport(createWsQueue(ip));
+            await replaceTransport(createWsQueue(ip), "websocket");
           } else if ("path" in choice) {
             set({ connectionType: "serial", serialPort: choice.path });
-            await replaceTransport(new TauriSerialQueue(choice.path));
+            await replaceTransport(new TauriSerialQueue(choice.path), "serial");
           } else {
             set({ connectionType: "serial" });
-            await replaceTransport(new SerialQueue(choice.port));
+            await replaceTransport(new SerialQueue(choice.port), "serial");
           }
           await get().doPing();
           if (get().connectionStatus !== "connected") {
-            throw new Error("Could not connect to the device");
+            throw new Error(
+              get().connectionType === "serial"
+                ? "Could not connect to the device. Opening USB serial resets the ESP32; it needs a few seconds to boot before it answers ping."
+                : "Could not connect to the device",
+            );
           }
         },
 
         ensureDeviceConnection: async () => {
-          if (deviceTransport) {
-            if (get().connectionStatus === "connected") return true;
-            await get().doPing();
-            return get().connectionStatus === "connected";
+          const { connectionType, ip, serialPort } = get();
+          const transportMatches = Boolean(deviceTransport) && transportMode === connectionType;
+
+          if (transportMatches && get().connectionStatus === "connected") {
+            return true;
           }
 
           try {
-            const { connectionType, ip, serialPort } = get();
-            if (connectionType === "websocket" && ip) {
-              await get().connectDevice({ mode: "websocket" });
-              return true;
-            }
             if (connectionType === "serial") {
               if (shouldUseNativeTransport() && serialPort) {
                 await get().connectDevice({ mode: "serial", path: serialPort });
@@ -469,6 +472,11 @@ const useAppStore = create<AppState>()(
                 await get().connectDevice({ mode: "serial", port });
                 return true;
               }
+              return false;
+            }
+            if (ip) {
+              await get().connectDevice({ mode: "websocket" });
+              return true;
             }
           } catch {
             return false;
@@ -479,21 +487,25 @@ const useAppStore = create<AppState>()(
 
         doPing: async () => {
           set({ connectionStatus: "checking" });
-          if (!deviceTransport) {
+          if (!deviceTransport || transportMode !== get().connectionType) {
             const { connectionType, ip, serialPort } = get();
             if (connectionType === "serial") {
               if (shouldUseNativeTransport() && serialPort) {
-                deviceTransport = new TauriSerialQueue(serialPort);
+                await replaceTransport(new TauriSerialQueue(serialPort), "serial");
               } else {
                 set({ connectionStatus: "disconnected" });
                 return;
               }
             } else if (ip) {
-              deviceTransport = createWsQueue(ip);
+              await replaceTransport(createWsQueue(ip), "websocket");
             } else {
               set({ connectionStatus: "disconnected" });
               return;
             }
+          }
+          if (!deviceTransport) {
+            set({ connectionStatus: "disconnected" });
+            return;
           }
           const success = await deviceTransport.ping();
           set({ connectionStatus: success ? "connected" : "disconnected" });
@@ -505,7 +517,7 @@ const useAppStore = create<AppState>()(
           await deviceTransport.queueSend(data);
         },
         fetchDeviceStripConfig: async () => {
-          if (!deviceTransport) {
+          if (!(await get().ensureDeviceConnection()) || !deviceTransport) {
             set({
               deviceStripConfigStatus: "error",
               deviceStripConfigError: "Choose a device connection first",
@@ -536,7 +548,7 @@ const useAppStore = create<AppState>()(
             });
             return false;
           }
-          if (!deviceTransport) {
+          if (!(await get().ensureDeviceConnection()) || !deviceTransport) {
             set({
               deviceStripConfigStatus: "error",
               deviceStripConfigError: "Choose a device connection first",

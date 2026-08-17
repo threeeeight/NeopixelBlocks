@@ -1,4 +1,4 @@
-import { Add, Delete } from "@mui/icons-material";
+import { Add, Delete, Download, Upload, Usb, Wifi } from "@mui/icons-material";
 import {
   Alert,
   Box,
@@ -12,6 +12,8 @@ import {
   InputLabel,
   List,
   ListItem,
+  ListItemButton,
+  ListItemIcon,
   ListItemText,
   MenuItem,
   Radio,
@@ -23,8 +25,21 @@ import {
 import TextField from "@mui/material/TextField";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import {
+  listNativeSerialPorts,
+  type NativeSerialPort,
+  requestWebSerialPort,
+} from "../serialUpload";
 import type { SimulatorLayout } from "../stores/app";
 import useAppStore from "../stores/app";
+import {
+  type ConnectionChoice,
+  type ConnectionMode,
+  getAvailableConnectionModes,
+  isNativeSerialAvailable,
+} from "../utils/connectionModes";
+import DeviceActionButton from "./DeviceActionButton";
+import UploadDialog from "./UploadDialog";
 
 const LAYOUT_LABELS: Record<SimulatorLayout, string> = {
   line: "Line",
@@ -35,8 +50,11 @@ const LAYOUT_LABELS: Record<SimulatorLayout, string> = {
 const Settings: React.FC = () => {
   const ip = useAppStore((state) => state.ip);
   const setIp = useAppStore((state) => state.setIp);
-  const reconnect = useAppStore((state) => state.reconnect);
   const connectionStatus = useAppStore((state) => state.connectionStatus);
+  const connectionType = useAppStore((state) => state.connectionType);
+  const serialPort = useAppStore((state) => state.serialPort);
+  const connectDevice = useAppStore((state) => state.connectDevice);
+  const ensureDeviceConnection = useAppStore((state) => state.ensureDeviceConnection);
   const simulatorLayouts = useAppStore((state) => state.simulatorLayouts) ?? [];
   const activeSimulatorLayoutId = useAppStore((state) => state.activeSimulatorLayoutId);
   const setActiveSimulatorLayout = useAppStore((state) => state.setActiveSimulatorLayout);
@@ -54,10 +72,54 @@ const Settings: React.FC = () => {
   const { t, i18n } = useTranslation();
   const [stripConfig, setStripConfig] = React.useState(deviceStripConfig);
   const [tabValue, setTabValue] = React.useState(0);
+  const [stripAction, setStripAction] = React.useState<"read" | "apply" | null>(null);
+  const [stripActionMode, setStripActionMode] = React.useState<ConnectionMode | undefined>();
+  const [stripActionError, setStripActionError] = React.useState<string | null>(null);
+  const [isConnectingStrip, setIsConnectingStrip] = React.useState(false);
+  const availableModes = getAvailableConnectionModes();
+  const nativeSerial = isNativeSerialAvailable();
+  const websocketAvailable = availableModes.includes("websocket");
+  const serialAvailable = availableModes.includes("serial");
+  const [connectionMode, setConnectionMode] = React.useState<ConnectionMode>(() =>
+    availableModes.includes(connectionType) ? connectionType : (availableModes[0] ?? "websocket"),
+  );
+  const [serialPorts, setSerialPorts] = React.useState<NativeSerialPort[]>([]);
+  const [selectedSerialPath, setSelectedSerialPath] = React.useState(serialPort ?? "");
+  const [serialPortsError, setSerialPortsError] = React.useState<string | null>(null);
+  const [connectionError, setConnectionError] = React.useState<string | null>(null);
+  const [isConnectingSettings, setIsConnectingSettings] = React.useState(false);
 
   React.useEffect(() => {
     setStripConfig(deviceStripConfig);
   }, [deviceStripConfig]);
+
+  React.useEffect(() => {
+    const modes = getAvailableConnectionModes();
+    if (modes.includes(connectionType)) {
+      setConnectionMode(connectionType);
+    }
+  }, [connectionType]);
+
+  const loadSerialPorts = React.useCallback(async () => {
+    try {
+      const nextPorts = await listNativeSerialPorts();
+      setSerialPorts(nextPorts);
+      setSelectedSerialPath((current) => {
+        if (current && nextPorts.some((port) => port.path === current)) return current;
+        if (serialPort && nextPorts.some((port) => port.path === serialPort)) return serialPort;
+        return nextPorts[0]?.path || "";
+      });
+      setSerialPortsError(null);
+    } catch (error) {
+      setSerialPorts([]);
+      setSerialPortsError(error instanceof Error ? error.message : String(error));
+    }
+  }, [serialPort]);
+
+  React.useEffect(() => {
+    if (tabValue !== 1 || !nativeSerial) return;
+    void loadSerialPorts();
+  }, [loadSerialPorts, nativeSerial, tabValue]);
 
   const handleAddLayout = () => {
     addSimulatorLayout({
@@ -69,9 +131,105 @@ const Settings: React.FC = () => {
 
   const isSavingStripConfig = deviceStripConfigStatus === "saving";
   const isLoadingStripConfig = deviceStripConfigStatus === "loading";
+  const isBusyStripConfig = isLoadingStripConfig || isSavingStripConfig || isConnectingStrip;
+
+  const runStripAction = async (action: "read" | "apply") => {
+    if (action === "read") {
+      await fetchDeviceStripConfig();
+      return;
+    }
+    await applyDeviceStripConfig(stripConfig);
+  };
+
+  const startStripAction = async (action: "read" | "apply") => {
+    setStripActionError(null);
+    if (await ensureDeviceConnection()) {
+      await runStripAction(action);
+      return;
+    }
+    setStripActionMode(connectionType === "serial" ? "serial" : undefined);
+    setStripAction(action);
+  };
+
+  const startStripActionWithMode = async (action: "read" | "apply", mode: ConnectionMode) => {
+    setStripActionError(null);
+    try {
+      if (mode === "websocket") {
+        if (!ip) {
+          setStripActionMode("websocket");
+          setStripAction(action);
+          return;
+        }
+        await connectDevice({ mode: "websocket" });
+      } else if (isNativeSerialAvailable()) {
+        if (!serialPort) {
+          setStripActionMode("serial");
+          setStripAction(action);
+          return;
+        }
+        await connectDevice({ mode: "serial", path: serialPort });
+      } else {
+        const port = await requestWebSerialPort();
+        await connectDevice({ mode: "serial", port });
+      }
+      await runStripAction(action);
+    } catch (error: unknown) {
+      const name = error instanceof DOMException ? error.name : "";
+      if (name === "NotFoundError" || name === "AbortError") return;
+      setStripActionError(error instanceof Error ? error.message : String(error));
+      setStripActionMode(mode);
+      setStripAction(action);
+    }
+  };
+
+  const handleStripConnectionChoice = async (choice: ConnectionChoice) => {
+    const action = stripAction;
+    setIsConnectingStrip(true);
+    setStripActionError(null);
+    try {
+      await connectDevice(choice);
+      setStripAction(null);
+      setStripActionMode(undefined);
+      if (action) await runStripAction(action);
+    } catch (error: unknown) {
+      setStripActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIsConnectingStrip(false);
+    }
+  };
+
   const handleLanguageChange = (language: string) => {
     localStorage.setItem("neopixel-blocks-language", language);
     void i18n.changeLanguage(language);
+  };
+
+  const canConnectSettings =
+    !isConnectingSettings &&
+    ((connectionMode === "websocket" && websocketAvailable) ||
+      (connectionMode === "serial" &&
+        serialAvailable &&
+        (!nativeSerial || Boolean(selectedSerialPath))));
+
+  const handleSettingsConnect = async () => {
+    setConnectionError(null);
+    setIsConnectingSettings(true);
+    try {
+      if (connectionMode === "websocket") {
+        await connectDevice({ mode: "websocket" });
+      } else if (nativeSerial) {
+        if (!selectedSerialPath) return;
+        await connectDevice({ mode: "serial", path: selectedSerialPath });
+      } else {
+        const port = await requestWebSerialPort();
+        await connectDevice({ mode: "serial", port });
+      }
+    } catch (error: unknown) {
+      const name = error instanceof DOMException ? error.name : "";
+      if (name === "NotFoundError" || name === "AbortError") return;
+      setConnectionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIsConnectingSettings(false);
+    }
   };
 
   return (
@@ -129,17 +287,108 @@ const Settings: React.FC = () => {
               size="small"
               sx={{ alignSelf: "flex-start" }}
             />
-            <Box display="flex" gap={1}>
-              <TextField
-                label={t("ip_address")}
-                value={ip}
-                onChange={(e) => setIp(e.target.value)}
-                fullWidth
-              />
-              <Button onClick={() => reconnect()} variant="outlined">
-                {t("reconnect")}
-              </Button>
-            </Box>
+            <List sx={{ bgcolor: "action.hover", borderRadius: 1 }}>
+              <ListItemButton
+                aria-label={t("upload_via_websocket")}
+                selected={connectionMode === "websocket"}
+                disabled={!websocketAvailable || isConnectingSettings}
+                onClick={() => setConnectionMode("websocket")}
+              >
+                <ListItemIcon>
+                  <Wifi />
+                </ListItemIcon>
+                <ListItemText
+                  primary={t("upload_via_websocket")}
+                  secondary={
+                    websocketAvailable
+                      ? ip || t("no_ip_address_configured")
+                      : t("websocket_unavailable")
+                  }
+                />
+              </ListItemButton>
+              <ListItemButton
+                aria-label={t("upload_via_serial")}
+                selected={connectionMode === "serial"}
+                disabled={!serialAvailable || isConnectingSettings}
+                onClick={() => setConnectionMode("serial")}
+              >
+                <ListItemIcon>
+                  <Usb />
+                </ListItemIcon>
+                <ListItemText
+                  primary={t("upload_via_serial")}
+                  secondary={
+                    serialAvailable
+                      ? serialPort || t("upload_serial_description")
+                      : t("serial_unavailable")
+                  }
+                />
+              </ListItemButton>
+            </List>
+            {connectionMode === "websocket" && (
+              <Box display="flex" gap={1}>
+                <TextField
+                  label={t("ip_address")}
+                  value={ip}
+                  onChange={(e) => setIp(e.target.value)}
+                  fullWidth
+                />
+                <Button
+                  onClick={() => void handleSettingsConnect()}
+                  variant="outlined"
+                  disabled={!canConnectSettings}
+                >
+                  {t("reconnect")}
+                </Button>
+              </Box>
+            )}
+            {connectionMode === "serial" && nativeSerial && (
+              <Box display="flex" gap={1} alignItems="center">
+                <FormControl fullWidth>
+                  <InputLabel id="settings-serial-port-label">{t("serial_port")}</InputLabel>
+                  <Select
+                    labelId="settings-serial-port-label"
+                    label={t("serial_port")}
+                    value={selectedSerialPath}
+                    onChange={(event) => setSelectedSerialPath(event.target.value)}
+                    disabled={isConnectingSettings}
+                  >
+                    {serialPorts.map((port) => (
+                      <MenuItem key={port.path} value={port.path}>
+                        {port.name === port.path ? port.path : `${port.name} (${port.path})`}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <Button onClick={() => void loadSerialPorts()} disabled={isConnectingSettings}>
+                  {t("refresh_serial_ports")}
+                </Button>
+                <Button
+                  onClick={() => void handleSettingsConnect()}
+                  variant="outlined"
+                  disabled={!canConnectSettings}
+                >
+                  {t("reconnect")}
+                </Button>
+              </Box>
+            )}
+            {connectionMode === "serial" && !nativeSerial && serialAvailable && (
+              <Box display="flex" gap={1} alignItems="center">
+                <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
+                  {t("upload_serial_browser_hint")}
+                </Typography>
+                <Button
+                  onClick={() => void handleSettingsConnect()}
+                  variant="outlined"
+                  disabled={!canConnectSettings}
+                >
+                  {t("reconnect")}
+                </Button>
+              </Box>
+            )}
+            {(connectionError || serialPortsError) && (
+              <Alert severity="error">{connectionError || serialPortsError}</Alert>
+            )}
           </Box>
         )}
 
@@ -204,22 +453,34 @@ const Settings: React.FC = () => {
               Color order only affects physical LEDs. Most WS2812/NeoPixel strips use GRB.
             </Typography>
             <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 2 }}>
-              <Button
+              <DeviceActionButton
+                connectionType={connectionType}
+                disabled={isBusyStripConfig}
+                ip={ip}
+                label={isLoadingStripConfig ? t("reading_from_device") : t("read_from_device")}
+                menuAriaLabel={`${t("tooltip_choose_connection")} (${t("read_from_device")})`}
+                onClick={() => void startStripAction("read")}
+                onSelectMode={(mode) => void startStripActionWithMode("read", mode)}
+                serialPort={serialPort}
                 size="small"
+                startIcon={<Download />}
+                tooltip={t("read_from_device")}
                 variant="outlined"
-                onClick={() => void fetchDeviceStripConfig()}
-                disabled={isLoadingStripConfig || isSavingStripConfig}
-              >
-                {isLoadingStripConfig ? "Reading…" : "Read from device"}
-              </Button>
-              <Button
+              />
+              <DeviceActionButton
+                connectionType={connectionType}
+                disabled={isBusyStripConfig}
+                ip={ip}
+                label={isSavingStripConfig ? t("applying_to_device") : t("apply_to_device")}
+                menuAriaLabel={`${t("tooltip_choose_connection")} (${t("apply_to_device")})`}
+                onClick={() => void startStripAction("apply")}
+                onSelectMode={(mode) => void startStripActionWithMode("apply", mode)}
+                serialPort={serialPort}
                 size="small"
+                startIcon={<Upload />}
+                tooltip={t("apply_to_device")}
                 variant="contained"
-                onClick={() => void applyDeviceStripConfig(stripConfig)}
-                disabled={isLoadingStripConfig || isSavingStripConfig}
-              >
-                {isSavingStripConfig ? "Applying…" : "Apply to device"}
-              </Button>
+              />
               <Button
                 size="small"
                 onClick={syncActiveSimulatorLayoutToDevice}
@@ -336,6 +597,22 @@ const Settings: React.FC = () => {
           </>
         )}
       </DialogContent>
+      <UploadDialog
+        open={stripAction !== null}
+        ip={ip}
+        initialMode={stripActionMode}
+        confirmLabel={t(stripAction === "read" ? "read_from_device" : "apply_to_device")}
+        uploading={isConnectingStrip}
+        error={stripActionError}
+        onClose={() => {
+          if (!isConnectingStrip) {
+            setStripAction(null);
+            setStripActionMode(undefined);
+            setStripActionError(null);
+          }
+        }}
+        onConfirm={handleStripConnectionChoice}
+      />
     </Dialog>
   );
 };

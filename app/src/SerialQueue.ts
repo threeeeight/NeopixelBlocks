@@ -2,6 +2,8 @@ import {
   commandExpectsImmediateReply,
   SERIAL_BAUD,
   SERIAL_LED_ERROR_WINDOW_MS,
+  SERIAL_PING_ATTEMPTS,
+  SERIAL_PING_TIMEOUT_MS,
   SERIAL_REPLY_TIMEOUT_MS,
   takeJsonLine,
 } from "./serialFraming";
@@ -40,6 +42,7 @@ export default class SerialQueue implements DeviceTransport {
     if (!this.port.readable || !this.port.writable) {
       await this.port.open({ baudRate: SERIAL_BAUD });
     }
+    await this.releaseResetLines();
     const writer = this.port.writable?.getWriter();
     const reader = this.port.readable?.getReader();
     if (!writer || !reader) {
@@ -48,6 +51,15 @@ export default class SerialQueue implements DeviceTransport {
     this.writer = writer;
     this.reader = reader;
     void this.runReadLoop();
+  }
+
+  private async releaseResetLines() {
+    if (typeof this.port.setSignals !== "function") return;
+    try {
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    } catch {
+      // Some adapters do not support signal control.
+    }
   }
 
   public async updateUrl(): Promise<boolean> {
@@ -64,7 +76,10 @@ export default class SerialQueue implements DeviceTransport {
     await this.sendLedCommand(payload);
   }
 
-  public async request(message: Record<string, unknown>): Promise<Record<string, unknown>> {
+  public async request(
+    message: Record<string, unknown>,
+    timeoutMs = SERIAL_REPLY_TIMEOUT_MS,
+  ): Promise<Record<string, unknown>> {
     await this.ready;
     return new Promise((resolve, reject) => {
       this.pending = {
@@ -74,9 +89,9 @@ export default class SerialQueue implements DeviceTransport {
         timeout: window.setTimeout(() => {
           if (this.pending?.kind === "request") {
             this.pending = null;
-            reject(new Error(`Serial request timed out after ${SERIAL_REPLY_TIMEOUT_MS}ms`));
+            reject(new Error(`Serial request timed out after ${timeoutMs}ms`));
           }
-        }, SERIAL_REPLY_TIMEOUT_MS),
+        }, timeoutMs),
       };
       this.write(message).catch((error) => {
         this.clearPending(error instanceof Error ? error : new Error(String(error)));
@@ -86,12 +101,20 @@ export default class SerialQueue implements DeviceTransport {
 
   public async ping(): Promise<boolean> {
     try {
-      const response = await this.request({ cmd: "ping" });
-      return response.status === "ok";
+      await this.ready;
     } catch (error) {
       console.warn("Serial ping failed:", error);
       return false;
     }
+    for (let attempt = 0; attempt < SERIAL_PING_ATTEMPTS; attempt++) {
+      try {
+        const response = await this.request({ cmd: "ping" }, SERIAL_PING_TIMEOUT_MS);
+        if (response.status === "ok") return true;
+      } catch (error) {
+        console.warn("Serial ping failed:", error);
+      }
+    }
+    return false;
   }
 
   public async close(): Promise<void> {

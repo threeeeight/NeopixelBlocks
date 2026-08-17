@@ -100,6 +100,10 @@ i18n.use(initReactI18next).init({
         serial_unavailable: "USB serial is not available in this browser or on this page.",
         websocket_unavailable:
           "Wi-Fi upload is not available here because HTTPS blocks local WebSocket.",
+        apply_to_device: "Apply to device",
+        read_from_device: "Read from device",
+        applying_to_device: "Applying…",
+        reading_from_device: "Reading…",
         made_with_love: "Made with ♡️ by",
         howItWorks: "How It Works",
         howItWorksExplanation:
@@ -221,6 +225,10 @@ i18n.use(initReactI18next).init({
           "USB-Serial ist in diesem Browser oder auf dieser Seite nicht verfügbar.",
         websocket_unavailable:
           "WLAN-Upload ist hier nicht verfügbar, weil HTTPS lokale WebSockets blockiert.",
+        apply_to_device: "Auf Gerät anwenden",
+        read_from_device: "Vom Gerät lesen",
+        applying_to_device: "Wird angewendet…",
+        reading_from_device: "Wird gelesen…",
         made_with_love: "Entwickelt mit ♡️ von",
         howItWorks: "Wie es funktioniert",
         howItWorksExplanation:
@@ -343,6 +351,10 @@ i18n.use(initReactI18next).init({
         serial_unavailable: "USB serie no está disponible en este navegador o en esta página.",
         websocket_unavailable:
           "La carga por Wi-Fi no está disponible aquí porque HTTPS bloquea el WebSocket local.",
+        apply_to_device: "Aplicar al dispositivo",
+        read_from_device: "Leer del dispositivo",
+        applying_to_device: "Aplicando…",
+        reading_from_device: "Leyendo…",
         made_with_love: "Desarrollado con ♡️ por",
         howItWorks: "Cómo funciona",
         howItWorksExplanation:
@@ -458,6 +470,10 @@ i18n.use(initReactI18next).init({
         refresh_serial_ports: "刷新",
         serial_unavailable: "此浏览器或页面不支持 USB 串口。",
         websocket_unavailable: "此页面无法通过 Wi-Fi 上传，因为 HTTPS 会阻止本地 WebSocket。",
+        apply_to_device: "应用到设备",
+        read_from_device: "从设备读取",
+        applying_to_device: "正在应用…",
+        reading_from_device: "正在读取…",
         made_with_love: "用 ♡️ 制作，作者：",
         howItWorks: "工作原理",
         howItWorksExplanation:

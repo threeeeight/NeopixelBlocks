@@ -1,7 +1,8 @@
-import { ArrowDropDown, Usb, Wifi } from "@mui/icons-material";
+import { ArrowDropDown, Code, Usb, Wifi } from "@mui/icons-material";
 import {
   Button,
   ButtonGroup,
+  Divider,
   ListItemIcon,
   ListItemText,
   Menu,
@@ -18,11 +19,14 @@ interface DeviceActionButtonProps {
   menuAriaLabel: string;
   startIcon: ReactNode;
   disabled?: boolean;
+  size?: "small" | "medium";
+  variant?: "outlined" | "contained";
   connectionType: "websocket" | "serial";
   ip: string | null;
   serialPort: string | null;
   onClick: () => void;
   onSelectMode: (mode: ConnectionMode) => void;
+  onExportArduino?: () => void;
 }
 
 const DeviceActionButton = ({
@@ -31,11 +35,14 @@ const DeviceActionButton = ({
   menuAriaLabel,
   startIcon,
   disabled = false,
+  size = "medium",
+  variant = "outlined",
   connectionType,
   ip,
   serialPort,
   onClick,
   onSelectMode,
+  onExportArduino,
 }: DeviceActionButtonProps) => {
   const { t } = useTranslation();
   const menuId = useId();
@@ -54,7 +61,7 @@ const DeviceActionButton = ({
   return (
     <>
       <Tooltip title={tooltip}>
-        <ButtonGroup color="primary" disabled={disabled} variant="outlined">
+        <ButtonGroup color="primary" disabled={disabled} size={size} variant={variant}>
           <Button aria-label={tooltip} onClick={onClick} startIcon={startIcon}>
             {label}
           </Button>
@@ -104,6 +111,26 @@ const DeviceActionButton = ({
             }
           />
         </MenuItem>
+        {onExportArduino
+          ? [
+              <Divider key="arduino-divider" />,
+              <MenuItem
+                key="arduino-export"
+                onClick={() => {
+                  closeMenu();
+                  onExportArduino();
+                }}
+              >
+                <ListItemIcon>
+                  <Code />
+                </ListItemIcon>
+                <ListItemText
+                  primary={t("export_arduino")}
+                  secondary={t("tooltip_export_arduino")}
+                />
+              </MenuItem>,
+            ]
+          : null}
       </Menu>
     </>
   );

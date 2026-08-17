@@ -1,6 +1,8 @@
 export const SERIAL_BAUD = 115200;
 export const SERIAL_REPLY_TIMEOUT_MS = 5000;
 export const SERIAL_LED_ERROR_WINDOW_MS = 80;
+export const SERIAL_PING_TIMEOUT_MS = 2000;
+export const SERIAL_PING_ATTEMPTS = 10;
 
 const IMMEDIATE_REPLY_COMMANDS = new Set([
   "saveJS",

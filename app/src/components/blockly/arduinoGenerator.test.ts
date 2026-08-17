@@ -62,7 +62,7 @@ describe("generateArduinoSketch", () => {
     expect(sketch).toContain("const long number_of_pixels_minus_one = NUM_PIXELS - 1;");
     expect(sketch).toContain("void setup() {");
     expect(sketch).toContain("strip.begin();");
-    expect(sketch).toContain("void loop() {");
+    expect(sketch).toMatch(/void loop\(\) \{\n\}\n$/);
   });
 
   it("generates NeoPixel statements", () => {
@@ -84,6 +84,8 @@ describe("generateArduinoSketch", () => {
     expect(sketch).toContain("strip.fill(strip.Color(255, 0, 32));");
     expect(sketch).toContain("strip.setPixelColor(3, strip.Color(1, 2, 3));");
     expect(sketch).toContain("strip.show();");
+    expect(sketch.indexOf("strip.fill")).toBeGreaterThan(sketch.indexOf("void setup()"));
+    expect(sketch.indexOf("strip.fill")).toBeLessThan(sketch.indexOf("void loop()"));
   });
 
   it("generates clear, delay, loops, and arithmetic", () => {

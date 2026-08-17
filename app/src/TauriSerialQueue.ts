@@ -11,10 +11,15 @@ async function invoke<T>(command: string, args?: Record<string, unknown>): Promi
 export default class TauriSerialQueue implements DeviceTransport {
   private readonly path: string;
   private readonly connecting: Promise<boolean>;
+  private currentId = 1;
 
   constructor(path: string) {
     this.path = path;
     this.connecting = this.connect(path);
+  }
+
+  private withId(message: Record<string, unknown>): Record<string, unknown> {
+    return { ...message, id: message.id ?? this.currentId++ };
   }
 
   private async connect(path: string): Promise<boolean> {
@@ -36,17 +41,17 @@ export default class TauriSerialQueue implements DeviceTransport {
       throw new Error(`Serial is not connected to ${this.path}`);
     }
     if (commandExpectsImmediateReply(message.cmd)) {
-      await invoke<Record<string, unknown>>("serial_request", { payload: message });
+      await invoke<Record<string, unknown>>("serial_request", { payload: this.withId(message) });
       return;
     }
-    await invoke<void>("serial_send", { payload: message });
+    await invoke<void>("serial_send", { payload: this.withId(message) });
   }
 
   public async request(message: Record<string, unknown>): Promise<Record<string, unknown>> {
     if (!(await this.connecting)) {
       throw new Error(`Serial is not connected to ${this.path}`);
     }
-    return invoke<Record<string, unknown>>("serial_request", { payload: message });
+    return invoke<Record<string, unknown>>("serial_request", { payload: this.withId(message) });
   }
 
   public async ping(): Promise<boolean> {
