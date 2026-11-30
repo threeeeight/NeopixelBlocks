@@ -130,6 +130,54 @@ i18n.use(initReactI18next).init({
           "Conditionals let you make decisions in your program based on certain conditions. For example, you can use conditionals to change the color of an LED based on user input, sensor data, or e.g. only every second LED.",
         programmingConceptsConditionalsExample:
           "For example, you might say: 'If the button is pressed, turn the LED red; otherwise, turn it green.'",
+        programmingConceptsFunctions: "Functions",
+        programmingConceptsFunctionsExplanation:
+          "Functions group several blocks under one name. You build them once and can then use them again and again, which keeps your program short and tidy.",
+        controlStructures: "Control Structures",
+        controlStructuresIntro:
+          "Control structures decide in which order and how often your blocks run. Use the buttons to run each example step by step and watch the yellow frame move through the blocks while the LEDs change.",
+        sequenceTitle: "Sequence",
+        sequenceExplanation:
+          "Without any control structure, blocks run one after another, from top to bottom. 'set pixel' only remembers the color – the LEDs change all at once when the 'show' block runs.",
+        sequenceHint:
+          "Try it: press Step and watch the dashed rings: those colors are set but not shown yet. The last step, 'show', lights them up together.",
+        demoPendingShow: "Dashed ring = color is set, but waits for 'show'.",
+        repeatTitle: "Repeat (n times)",
+        repeatExplanation:
+          "The 'repeat' block runs the blocks inside it a fixed number of times. A variable 'count' remembers which LED is next.",
+        repeatHint: "Try it: change the number of repetitions and see how many LEDs light up.",
+        forTitle: "Count with i",
+        forExplanation:
+          "The 'count with' loop gives the variable i a new value in every round: it starts at 'from', changes by 'by' and stops after 'to'. Perfect for walking along the LED strip.",
+        forHint:
+          "Try it: set 'by' to 2 to light every second LED, or make 'from' bigger than 'to' to count backwards.",
+        ifElseTitle: "If / else",
+        ifElseExplanation:
+          "The 'if' block checks a condition. If it is true, the blocks under 'if' run; otherwise the blocks under 'else' run. Here it is checked for every LED.",
+        ifElseHint:
+          "Try it: choose a different condition and predict which LEDs turn blue before you press Play.",
+        whileTitle: "Repeat while",
+        whileExplanation:
+          "'Repeat while' checks its condition before every round and keeps going as long as it is true. Notice the last check: it is false, so the loop ends.",
+        whileHint:
+          "Careful: if the condition never becomes false (for example, if you forget 'change i by 1'), the loop runs forever!",
+        demoStep: "Step",
+        demoPlay: "Play",
+        demoPause: "Pause",
+        demoReset: "Reset",
+        demoVariables: "Variables",
+        demoRound: "round",
+        demoCondition: "Condition",
+        demoTrue: "true",
+        demoFalse: "false",
+        demoTimes: "Times",
+        demoFrom: "from",
+        demoTo: "to",
+        demoBy: "by",
+        demoLimit: "Limit",
+        conditionEven: "i is even",
+        conditionLessThan5: "i < 5",
+        conditionEquals3: "i = 3",
       },
     },
     de: {
@@ -256,6 +304,55 @@ i18n.use(initReactI18next).init({
           "Bedingungen ermöglichen es Ihnen, Entscheidungen in Ihrem Programm basierend auf bestimmten Bedingungen zu treffen. Zum Beispiel können Sie Bedingungen verwenden, um die Farbe einer LED basierend auf Benutzereingaben, Sensordaten oder z.B. nur jeder zweiten LED zu ändern.",
         programmingConceptsConditionalsExample:
           "Zum Beispiel könnten Sie sagen: 'Wenn der Knopf gedrückt ist, schalte die LED auf Rot; andernfalls schalte sie auf Grün.'",
+        programmingConceptsFunctions: "Funktionen",
+        programmingConceptsFunctionsExplanation:
+          "Funktionen fassen mehrere Blöcke unter einem Namen zusammen. Du baust sie einmal und kannst sie dann immer wieder verwenden – so bleibt dein Programm kurz und übersichtlich.",
+        controlStructures: "Kontrollstrukturen",
+        controlStructuresIntro:
+          "Kontrollstrukturen bestimmen, in welcher Reihenfolge und wie oft deine Blöcke ausgeführt werden. Führe jedes Beispiel mit den Knöpfen Schritt für Schritt aus und beobachte, wie der gelbe Rahmen durch die Blöcke wandert und sich die LEDs ändern.",
+        sequenceTitle: "Reihenfolge",
+        sequenceExplanation:
+          "Ohne Kontrollstruktur werden Blöcke nacheinander von oben nach unten ausgeführt. „set pixel“ merkt sich nur die Farbe – die LEDs ändern sich alle gleichzeitig, wenn der Block „show“ ausgeführt wird.",
+        sequenceHint:
+          "Probier es aus: Drücke auf Schritt und achte auf die gestrichelten Ringe: Diese Farben sind gesetzt, aber noch nicht angezeigt. Der letzte Schritt, „show“, lässt sie zusammen leuchten.",
+        demoPendingShow: "Gestrichelter Ring = Farbe ist gesetzt, wartet aber auf „show“.",
+        repeatTitle: "Wiederhole (n-mal)",
+        repeatExplanation:
+          "Der Block „wiederhole“ führt die Blöcke darin eine feste Anzahl von Malen aus. Eine Variable „count“ merkt sich, welche LED als Nächstes dran ist.",
+        repeatHint:
+          "Probier es aus: Ändere die Anzahl der Wiederholungen und schau, wie viele LEDs leuchten.",
+        forTitle: "Zähle mit i",
+        forExplanation:
+          "Die Schleife „zähle mit“ gibt der Variable i in jeder Runde einen neuen Wert: Sie beginnt bei „von“, ändert sich um „um“ und hört nach „bis“ auf. Ideal, um den LED-Streifen entlangzulaufen.",
+        forHint:
+          "Probier es aus: Setze „um“ auf 2, um jede zweite LED einzuschalten, oder mach „von“ größer als „bis“, um rückwärts zu zählen.",
+        ifElseTitle: "Wenn / sonst",
+        ifElseExplanation:
+          "Der Block „wenn“ prüft eine Bedingung. Ist sie wahr, laufen die Blöcke unter „wenn“, sonst die Blöcke unter „sonst“. Hier wird das für jede LED geprüft.",
+        ifElseHint:
+          "Probier es aus: Wähle eine andere Bedingung und sage voraus, welche LEDs blau werden, bevor du auf Abspielen drückst.",
+        whileTitle: "Wiederhole solange",
+        whileExplanation:
+          "„Wiederhole solange“ prüft die Bedingung vor jeder Runde und macht weiter, solange sie wahr ist. Achte auf die letzte Prüfung: Sie ist falsch, deshalb endet die Schleife.",
+        whileHint:
+          "Vorsicht: Wird die Bedingung nie falsch (z. B. wenn du „ändere i um 1“ vergisst), läuft die Schleife für immer!",
+        demoStep: "Schritt",
+        demoPlay: "Abspielen",
+        demoPause: "Pause",
+        demoReset: "Zurücksetzen",
+        demoVariables: "Variablen",
+        demoRound: "Runde",
+        demoCondition: "Bedingung",
+        demoTrue: "wahr",
+        demoFalse: "falsch",
+        demoTimes: "Anzahl",
+        demoFrom: "von",
+        demoTo: "bis",
+        demoBy: "um",
+        demoLimit: "Grenze",
+        conditionEven: "i ist gerade",
+        conditionLessThan5: "i < 5",
+        conditionEquals3: "i = 3",
       },
     },
     es: {
@@ -381,6 +478,54 @@ i18n.use(initReactI18next).init({
           "Los condicionales te permiten tomar decisiones en tu programa en función de ciertas condiciones. Por ejemplo, puedes usar condicionales para cambiar el color de un LED en función de la entrada del usuario, los datos del sensor o, por ejemplo, solo cada segundo LED.",
         programmingConceptsConditionalsExample:
           "Por ejemplo, podrías decir: 'Si se presiona el botón, enciende el LED de rojo; de lo contrario, enciéndelo de verde.'",
+        programmingConceptsFunctions: "Funciones",
+        programmingConceptsFunctionsExplanation:
+          "Las funciones agrupan varios bloques bajo un nombre. Las construyes una vez y luego puedes usarlas una y otra vez, así tu programa queda corto y ordenado.",
+        controlStructures: "Estructuras de control",
+        controlStructuresIntro:
+          "Las estructuras de control deciden en qué orden y cuántas veces se ejecutan tus bloques. Usa los botones para ejecutar cada ejemplo paso a paso y observa cómo el marco amarillo recorre los bloques mientras cambian los LEDs.",
+        sequenceTitle: "Secuencia",
+        sequenceExplanation:
+          "Sin ninguna estructura de control, los bloques se ejecutan uno tras otro, de arriba hacia abajo. 'set pixel' solo recuerda el color: los LEDs cambian todos a la vez cuando se ejecuta el bloque 'show'.",
+        sequenceHint:
+          "Pruébalo: pulsa Paso y observa los anillos discontinuos: esos colores están puestos pero aún no se muestran. El último paso, 'show', los enciende todos juntos.",
+        demoPendingShow: "Anillo discontinuo = el color está puesto, pero espera a 'show'.",
+        repeatTitle: "Repetir (n veces)",
+        repeatExplanation:
+          "El bloque 'repetir' ejecuta los bloques de su interior un número fijo de veces. Una variable 'count' recuerda qué LED sigue.",
+        repeatHint: "Pruébalo: cambia el número de repeticiones y mira cuántos LEDs se encienden.",
+        forTitle: "Contar con i",
+        forExplanation:
+          "El bucle 'contar con' da a la variable i un valor nuevo en cada vuelta: empieza en 'desde', cambia en 'de' y se detiene después de 'hasta'. Perfecto para recorrer la tira de LEDs.",
+        forHint:
+          "Pruébalo: pon 'de' en 2 para encender un LED sí y otro no, o haz 'desde' mayor que 'hasta' para contar hacia atrás.",
+        ifElseTitle: "Si / si no",
+        ifElseExplanation:
+          "El bloque 'si' comprueba una condición. Si es verdadera, se ejecutan los bloques bajo 'si'; si no, los bloques bajo 'si no'. Aquí se comprueba para cada LED.",
+        ifElseHint:
+          "Pruébalo: elige otra condición y predice qué LEDs se volverán azules antes de pulsar Reproducir.",
+        whileTitle: "Repetir mientras",
+        whileExplanation:
+          "'Repetir mientras' comprueba su condición antes de cada vuelta y continúa mientras sea verdadera. Fíjate en la última comprobación: es falsa, por eso el bucle termina.",
+        whileHint:
+          "¡Cuidado! Si la condición nunca se vuelve falsa (por ejemplo, si olvidas 'cambiar i en 1'), el bucle se ejecuta para siempre.",
+        demoStep: "Paso",
+        demoPlay: "Reproducir",
+        demoPause: "Pausa",
+        demoReset: "Reiniciar",
+        demoVariables: "Variables",
+        demoRound: "vuelta",
+        demoCondition: "Condición",
+        demoTrue: "verdadero",
+        demoFalse: "falso",
+        demoTimes: "Veces",
+        demoFrom: "desde",
+        demoTo: "hasta",
+        demoBy: "de",
+        demoLimit: "Límite",
+        conditionEven: "i es par",
+        conditionLessThan5: "i < 5",
+        conditionEquals3: "i = 3",
       },
     },
     zh: {
@@ -500,6 +645,51 @@ i18n.use(initReactI18next).init({
           "条件让你能够根据特定条件做出决定。例如，你可以根据用户输入、传感器数据，或仅针对每隔一个 LED 来改变 LED 的颜色。",
         programmingConceptsConditionalsExample:
           "例如，你可以说：“如果按下按钮，则将 LED 变为红色；否则，将其变为绿色。”",
+        programmingConceptsFunctions: "函数",
+        programmingConceptsFunctionsExplanation:
+          "函数把多个积木组合在一个名字下。只需搭建一次，就可以反复使用，让你的程序简短又整洁。",
+        controlStructures: "控制结构",
+        controlStructuresIntro:
+          "控制结构决定积木以什么顺序、执行多少次。用按钮逐步运行每个示例，观察黄色边框如何在积木间移动，以及 LED 如何变化。",
+        sequenceTitle: "顺序",
+        sequenceExplanation:
+          "没有控制结构时，积木从上到下依次执行。“set pixel”只会记住颜色——当“show”积木运行时，所有 LED 才会一起改变。",
+        sequenceHint:
+          "试一试：按“单步”并观察虚线圆环：这些颜色已经设置，但还没有显示。最后一步“show”会让它们一起亮起来。",
+        demoPendingShow: "虚线圆环 = 颜色已设置，但在等待“show”。",
+        repeatTitle: "重复（n 次）",
+        repeatExplanation:
+          "“重复”积木会把里面的积木执行固定的次数。变量 count 记住下一个要点亮的 LED。",
+        repeatHint: "试一试：改变重复次数，看看有多少个 LED 会亮。",
+        forTitle: "用 i 计数",
+        forExplanation:
+          "“计数”循环在每一轮给变量 i 一个新值：从“从”开始，每次改变“步长”，到“到”之后停止。非常适合沿着 LED 灯带逐个处理。",
+        forHint: "试一试：把步长设为 2 来点亮每隔一个的 LED，或者让“从”大于“到”来倒着数。",
+        ifElseTitle: "如果 / 否则",
+        ifElseExplanation:
+          "“如果”积木会检查一个条件。条件为真时执行“如果”下面的积木，否则执行“否则”下面的积木。这里会对每个 LED 进行检查。",
+        ifElseHint: "试一试：选择另一个条件，在按“播放”之前预测哪些 LED 会变蓝。",
+        whileTitle: "当…时重复",
+        whileExplanation:
+          "“当…时重复”在每一轮之前检查条件，只要条件为真就继续。注意最后一次检查：结果为假，所以循环结束。",
+        whileHint: "小心：如果条件永远不会变成假（例如忘了“将 i 增加 1”），循环会永远运行下去！",
+        demoStep: "单步",
+        demoPlay: "播放",
+        demoPause: "暂停",
+        demoReset: "重置",
+        demoVariables: "变量",
+        demoRound: "轮次",
+        demoCondition: "条件",
+        demoTrue: "真",
+        demoFalse: "假",
+        demoTimes: "次数",
+        demoFrom: "从",
+        demoTo: "到",
+        demoBy: "步长",
+        demoLimit: "上限",
+        conditionEven: "i 是偶数",
+        conditionLessThan5: "i < 5",
+        conditionEquals3: "i = 3",
       },
     },
   },

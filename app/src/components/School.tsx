@@ -32,8 +32,8 @@ const School: React.FC = () => {
             <Tab label={t("rgbColors")} id="tab-0" aria-controls="tabpanel-0" />
             <Tab label={t("neopixelAddressing")} id="tab-1" aria-controls="tabpanel-1" />
             <Tab label={t("programming")} id="tab-2" aria-controls="tabpanel-2" />
-            <Tab label={t("electronics")} id="tab-2" aria-controls="tabpanel-2" />
-            <Tab label={t("systemArchitecture")} id="tab-3" aria-controls="tabpanel-3" />
+            <Tab label={t("electronics")} id="tab-3" aria-controls="tabpanel-3" />
+            <Tab label={t("systemArchitecture")} id="tab-4" aria-controls="tabpanel-4" />
           </Tabs>
         </Box>
 
