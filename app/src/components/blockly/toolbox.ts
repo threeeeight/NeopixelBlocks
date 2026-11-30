@@ -30,6 +30,14 @@ const toolboxXmlString = `<xml xmlns="https://developers.google.com/blockly/xml"
             <category name="Math" colour="230">
               <block type="math_number"></block>
               <block type="math_arithmetic"></block>
+              <block type="math_number_property">
+                <field name="PROPERTY">EVEN</field>
+                <value name="NUMBER_TO_CHECK">
+                  <shadow type="math_number">
+                    <field name="NUM">0</field>
+                  </shadow>
+                </value>
+              </block>
               <block type="math_round">
                 <field name="OP">ROUND</field>
               </block>

@@ -250,6 +250,54 @@ function registerArduinoBlocks(generator: ArduinoGenerator) {
     return [`${functionName}(${from}, ${to})`, Order.ATOMIC];
   };
 
+  generator.forBlock.math_number_property = (block) => {
+    const property = block.getFieldValue("PROPERTY");
+    if (property === "PRIME") {
+      const number = generator.valueToCode(block, "NUMBER_TO_CHECK", Order.NONE) || "0";
+      const functionName = generator.provideFunction_(
+        "mathIsPrime",
+        `bool ${generator.FUNCTION_NAME_PLACEHOLDER_}(long n) {
+  if (n == 2 || n == 3) {
+    return true;
+  }
+  if (n <= 1 || n % 2 == 0 || n % 3 == 0) {
+    return false;
+  }
+  for (long x = 6; x - 1 <= sqrt(n); x += 6) {
+    if (n % (x - 1) == 0 || n % (x + 1) == 0) {
+      return false;
+    }
+  }
+  return true;
+}`,
+      );
+      return [`${functionName}(${number})`, Order.ATOMIC];
+    }
+    if (property === "DIVISIBLE_BY") {
+      const number = generator.valueToCode(block, "NUMBER_TO_CHECK", Order.NONE) || "0";
+      const divisor = generator.valueToCode(block, "DIVISOR", Order.NONE) || "0";
+      const functionName = generator.provideFunction_(
+        "mathIsDivisibleBy",
+        `bool ${generator.FUNCTION_NAME_PLACEHOLDER_}(long n, long divisor) {
+  return divisor != 0 && n % divisor == 0;
+}`,
+      );
+      return [`${functionName}(${number}, ${divisor})`, Order.ATOMIC];
+    }
+    if (property === "POSITIVE" || property === "NEGATIVE") {
+      const number = generator.valueToCode(block, "NUMBER_TO_CHECK", Order.RELATIONAL) || "0";
+      return [`${number} ${property === "POSITIVE" ? ">" : "<"} 0`, Order.RELATIONAL];
+    }
+    if (property === "WHOLE") {
+      const number = generator.valueToCode(block, "NUMBER_TO_CHECK", Order.NONE) || "0";
+      return [`fmod(${number}, 1) == 0`, Order.EQUALITY];
+    }
+    // EVEN / ODD: cast to long so % also works on float expressions (e.g. pow()).
+    const number = generator.valueToCode(block, "NUMBER_TO_CHECK", Order.NONE) || "0";
+    const comparison = property === "ODD" ? "!=" : "==";
+    return [`((long) (${number})) % 2 ${comparison} 0`, Order.EQUALITY];
+  };
+
   generator.forBlock.math_change = (block) => {
     if (isBuiltInPixelVariable(block)) {
       return "// Built-in pixel variables are read-only.\n";

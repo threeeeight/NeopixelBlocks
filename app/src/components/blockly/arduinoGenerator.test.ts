@@ -164,4 +164,31 @@ describe("generateArduinoSketch", () => {
     expect(sketch).toContain("long mathRandomInt(long a, long b) {");
     expect(sketch).toContain("return random(a, b + 1);");
   });
+
+  it("generates number property checks", () => {
+    const workspace = createWorkspace();
+    const variable = workspace.createVariable("i");
+    const checks = ["EVEN", "ODD", "POSITIVE", "PRIME", "DIVISIBLE_BY"].map((property) => {
+      const iff = workspace.newBlock("controls_if");
+      const check = workspace.newBlock("math_number_property");
+      check.setFieldValue(property, "PROPERTY");
+      connectVariable(check, "NUMBER_TO_CHECK", variable.getId());
+      if (property === "DIVISIBLE_BY") {
+        connectNumber(check, "DIVISOR", 3);
+      }
+      iff.getInput("IF0")!.connection!.connect(check.outputConnection!);
+      return iff;
+    });
+    expect(checks).toHaveLength(5);
+
+    const sketch = generateArduinoSketch(workspace);
+
+    expect(sketch).toContain("if (((long) (i)) % 2 == 0) {");
+    expect(sketch).toContain("if (((long) (i)) % 2 != 0) {");
+    expect(sketch).toContain("if (i > 0) {");
+    expect(sketch).toContain("if (mathIsPrime(i)) {");
+    expect(sketch).toContain("bool mathIsPrime(long n) {");
+    expect(sketch).toContain("if (mathIsDivisibleBy(i, 3)) {");
+    expect(sketch).toContain("return divisor != 0 && n % divisor == 0;");
+  });
 });
