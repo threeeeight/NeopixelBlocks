@@ -1,4 +1,4 @@
-import { Preview as PreviewIcon, School, Handyman as ToolsIcon } from "@mui/icons-material";
+import { Preview as PreviewIcon, School } from "@mui/icons-material";
 import { IconButton, Link, Tooltip, Typography } from "@mui/material";
 import Box from "@mui/material/Box";
 import type * as React from "react";
@@ -11,7 +11,6 @@ const Footer: React.FC = () => {
   const { t } = useTranslation();
   const toggleShowSchool = useAppStore((state) => state.toggleShowSchool);
   const setShowPreview = useAppStore((state) => state.setShowPreview);
-  const setShowTools = useAppStore((state) => state.setShowTools);
   const runningInTauri = isTauri();
   const platform = getPlatform();
 
@@ -36,11 +35,6 @@ const Footer: React.FC = () => {
       <Tooltip title={t("tooltip_open_simulator_preview")}>
         <IconButton onClick={() => setShowPreview(true)}>
           <PreviewIcon />
-        </IconButton>
-      </Tooltip>
-      <Tooltip title={t("tooltip_open_tools")}>
-        <IconButton onClick={() => setShowTools(true)}>
-          <ToolsIcon />
         </IconButton>
       </Tooltip>
       <IconButton onClick={() => toggleShowSchool()}>
