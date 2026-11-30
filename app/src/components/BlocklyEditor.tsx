@@ -15,7 +15,7 @@ import {
   UploadFile,
 } from "@mui/icons-material";
 
-import { Box, Button, Chip, IconButton, Tooltip, useMediaQuery } from "@mui/material";
+import { Box, Button, Chip, IconButton, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { createDeviceHost, createSimulatorHost, runGeneratedProgram } from "../runProgram";
 import { requestWebSerialPort } from "../serialUpload";
@@ -26,12 +26,14 @@ import {
   isNativeSerialAvailable,
 } from "../utils/connectionModes";
 import { downloadJSON, downloadText } from "../utils/download";
+import { getUserVariableNames } from "../utils/simulatorVariables";
 import ArduinoExportDialog from "./ArduinoExportDialog";
 import { generateArduinoSketch, sketchFilename } from "./blockly/arduinoGenerator";
 import toolboxXmlString from "./blockly/toolbox";
 import DeviceActionButton from "./DeviceActionButton";
 import EditorTabBar from "./EditorTabBar";
 import FileBrowserDialog from "./FileBrowserDialog";
+import Preview from "./neopixel/Preview";
 import UploadDialog from "./UploadDialog";
 
 const updateBuiltInPixelVariableAssignments = (workspace: Blockly.WorkspaceSvg) => {
@@ -46,6 +48,18 @@ const updateBuiltInPixelVariableAssignments = (workspace: Blockly.WorkspaceSvg) 
       isBuiltIn ? `${variable?.getName()} is set automatically; assignments are ignored.` : null,
     );
   });
+};
+
+/** Scrolls so the program's top-left corner is visible with a small margin. */
+const scrollToBlocks = (workspace: Blockly.WorkspaceSvg) => {
+  if (workspace.getTopBlocks(false).length === 0) {
+    workspace.scroll(0, 0);
+    return;
+  }
+  const box = workspace.getBlocksBoundingBox();
+  const margin = 24;
+  const scale = workspace.scale;
+  workspace.scroll(margin - box.left * scale, margin - box.top * scale);
 };
 
 type WorkspaceRect = {
@@ -203,7 +217,7 @@ const WorkspaceMinimap = ({
 
 const BlocklyEditor = () => {
   const { t } = useTranslation();
-  const blocklyDiv = useRef(null);
+  const blocklyDiv = useRef<HTMLDivElement>(null);
   const workspace = useRef<Blockly.WorkspaceSvg | null>(null);
   const [blocklyWorkspace, setBlocklyWorkspace] = useState<Blockly.WorkspaceSvg | null>(null);
   const isMobile = useMediaQuery("(max-width:600px)");
@@ -220,6 +234,8 @@ const BlocklyEditor = () => {
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const shouldStopRef = useRef(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isWorkspaceEmpty, setIsWorkspaceEmpty] = useState(false);
+  const [isFlyoutOpen, setIsFlyoutOpen] = useState(false);
   const [arduinoExport, setArduinoExport] = useState<{ code: string; filename: string } | null>(
     null,
   );
@@ -248,6 +264,7 @@ const BlocklyEditor = () => {
   const init = useAppStore((state) => state.init);
   const doPing = useAppStore((state) => state.doPing);
   const setShowPreview = useAppStore((state) => state.setShowPreview);
+  const showPreview = useAppStore((state) => state.showPreview);
   const resetSimulator = useAppStore((state) => state.resetSimulator);
   const setSimulatorPixelColor = useAppStore((state) => state.setSimulatorPixelColor);
   const setSimulatorColor = useAppStore((state) => state.setSimulatorColor);
@@ -300,6 +317,8 @@ const BlocklyEditor = () => {
       workspace.current.addChangeListener(() => {
         if (workspace.current) {
           updateBuiltInPixelVariableAssignments(workspace.current);
+          setIsWorkspaceEmpty(workspace.current.getTopBlocks(false).length === 0);
+          setIsFlyoutOpen(Boolean(workspace.current.getFlyout()?.isVisible()));
         }
         const activeFile = getActiveFile();
         if (activeFile && workspace.current) {
@@ -317,6 +336,15 @@ const BlocklyEditor = () => {
       }
     };
   }, []);
+
+  // Blockly only listens to window resizes; the simulator panel also changes our size.
+  useEffect(() => {
+    const div = blocklyDiv.current;
+    if (!div || !blocklyWorkspace || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => Blockly.svgResize(blocklyWorkspace));
+    observer.observe(div);
+    return () => observer.disconnect();
+  }, [blocklyWorkspace]);
 
   useEffect(() => {
     init();
@@ -336,6 +364,10 @@ const BlocklyEditor = () => {
     const activeFile = getActiveFile();
     if (!workspace.current || !activeFile) return;
 
+    // A different program is open: stop a running simulation and clear its LEDs/variables.
+    shouldStopRef.current = true;
+    resetSimulator();
+
     try {
       // Clear workspace first
       workspace.current.clear();
@@ -348,7 +380,8 @@ const BlocklyEditor = () => {
       ensurePixelCountVariables(workspace.current);
       updateBuiltInPixelVariableAssignments(workspace.current);
       workspace.current.setScale(1);
-      workspace.current.scroll(0, 0);
+      scrollToBlocks(workspace.current);
+      setIsWorkspaceEmpty(workspace.current.getTopBlocks(false).length === 0);
     } catch (error) {
       console.error("Error loading workspace:", error);
     }
@@ -473,24 +506,16 @@ const BlocklyEditor = () => {
         getActiveSimulatorLayout()?.pixelCount ?? 64,
       );
 
-      const varNamesFromWorkspace =
-        workspace
-          .current!.getVariableMap()
-          .getAllVariables()
-          .map((v) => v.getName()) ?? [];
-      const varNamesFromCode = [...code.matchAll(/(?:^|\s)(?:var|let|const)\s+(\w+)/g)].map(
-        (m) => m[1],
-      );
-      const allVarNames = Array.from(
-        new Set([...varNamesFromWorkspace, ...varNamesFromCode]),
-      ).filter((n) => !n.startsWith("__"));
+      // Only the kid's own variables, not generator helpers like i_inc.
+      const allVarNames = getUserVariableNames(code);
 
       let syncFnRef: (() => Record<string, unknown>) | null = null;
       const registerSync = (fn: () => Record<string, unknown>) => {
         syncFnRef = fn;
       };
       const flushVars = () => {
-        if (syncFnRef) setSimulatorVariables(syncFnRef());
+        // A stopped run (e.g. after switching files) must not refill the cleared table.
+        if (syncFnRef && !shouldStopRef.current) setSimulatorVariables(syncFnRef());
       };
 
       const apis = createSimulatorHost(
@@ -617,16 +642,26 @@ const BlocklyEditor = () => {
     setIsDragOver(false);
   };
 
+  // Not being connected is normal (the simulator needs no device), so it stays neutral grey.
   const getStatusColor = (status: string) => {
     switch (status) {
       case "connected":
         return "success";
-      case "disconnected":
-        return "error";
       case "checking":
         return "warning";
+      default:
+        return "default";
     }
   };
+  const connectionTarget =
+    connectionType === "serial" ? serialPort || t("upload_via_serial") : ip || "";
+  const isConnectedOrChecking = connectionStatus === "connected" || connectionStatus === "checking";
+  const statusLabel = isConnectedOrChecking
+    ? `${connectionTarget} • ${t(`connection_status_${connectionStatus}`)}`
+    : t("not_connected");
+  const statusTooltip = connectionTarget
+    ? `${connectionTarget} • ${t(`connection_status_${connectionStatus}`)}`
+    : t("no_ip_address_configured");
 
   return (
     <Box
@@ -664,19 +699,31 @@ const BlocklyEditor = () => {
           Drop JSON file to import
         </Box>
       )}
-      <Box display="flex" alignItems="center" gap={1}>
-        <Box display="flex" alignItems="center" gap={1}>
+      <Box display="flex" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
+        <Box display="flex" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
           {!isRunning && (
             <Tooltip title={t("tooltip_simulate")}>
-              <Button
-                onClick={handleSimulate}
-                color="secondary"
-                disabled={isRunning}
-                startIcon={<PlayCircleOutline />}
-                variant="outlined"
-              >
-                {t("simulate")}
-              </Button>
+              {isMobile ? (
+                <Button
+                  aria-label={t("tooltip_simulate")}
+                  onClick={handleSimulate}
+                  color="secondary"
+                  variant="outlined"
+                  sx={{ minWidth: 0, px: 1 }}
+                >
+                  <PlayCircleOutline />
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleSimulate}
+                  color="secondary"
+                  disabled={isRunning}
+                  startIcon={<PlayCircleOutline />}
+                  variant="outlined"
+                >
+                  {t("simulate")}
+                </Button>
+              )}
             </Tooltip>
           )}
           {!isRunning && (
@@ -691,6 +738,7 @@ const BlocklyEditor = () => {
               serialPort={serialPort}
               startIcon={<PlayArrow />}
               tooltip={t("tooltip_run")}
+              compact={isMobile}
             />
           )}
           {isRunning && (
@@ -712,22 +760,37 @@ const BlocklyEditor = () => {
               serialPort={serialPort}
               startIcon={<UploadFile />}
               tooltip={t("tooltip_upload")}
+              compact={isMobile}
             />
           )}
         </Box>
         <Box flex={1} />
-        <Box display={"flex"} alignItems="center" gap={2}>
-          <Chip
-            icon={<Circle sx={{ fontSize: 12 }} />}
-            label={`${
-              connectionType === "serial"
-                ? serialPort || t("upload_via_serial")
-                : ip || t("no_ip_address_configured")
-            } • ${t(`connection_status_${connectionStatus}`)}`}
-            color={getStatusColor(connectionStatus)}
-            onClick={() => setShowSettings(true)}
-            size="small"
-          />
+        <Box display={"flex"} alignItems="center" gap={isMobile ? 0.5 : 2}>
+          <Tooltip title={statusTooltip}>
+            {isMobile ? (
+              <IconButton
+                aria-label={statusLabel}
+                onClick={() => setShowSettings(true)}
+                size="small"
+                color={
+                  getStatusColor(connectionStatus) === "default"
+                    ? "default"
+                    : (getStatusColor(connectionStatus) as "success" | "warning")
+                }
+              >
+                <Circle sx={{ fontSize: 14 }} />
+              </IconButton>
+            ) : (
+              <Chip
+                icon={<Circle sx={{ fontSize: 12 }} />}
+                label={statusLabel}
+                color={getStatusColor(connectionStatus)}
+                onClick={() => setShowSettings(true)}
+                size="small"
+                variant={isConnectedOrChecking ? "filled" : "outlined"}
+              />
+            )}
+          </Tooltip>
           <Tooltip title={t("tooltip_settings")}>
             <IconButton
               aria-label={t("tooltip_settings")}
@@ -794,21 +857,69 @@ const BlocklyEditor = () => {
 
       <Box
         flex={1}
-        position="relative"
+        display="flex"
+        flexDirection={isMobile ? "column" : "row"}
         style={{ minHeight: 0 }}
-        sx={{
-          "& .blocklyScrollbarHorizontal, & .blocklyScrollbarVertical": {
-            display: "none",
-          },
-        }}
       >
-        <Box ref={blocklyDiv} height="100%" />
-        {blocklyWorkspace && (
-          <WorkspaceMinimap
-            workspace={blocklyWorkspace}
-            minimized={isMinimapMinimized}
-            onToggle={() => setIsMinimapMinimized((minimized) => !minimized)}
-          />
+        <Box
+          flex={1}
+          position="relative"
+          style={{ minHeight: 0, minWidth: 0 }}
+          sx={{
+            "& .blocklyScrollbarHorizontal, & .blocklyScrollbarVertical": {
+              display: "none",
+            },
+          }}
+        >
+          <Box ref={blocklyDiv} height="100%" />
+          {isWorkspaceEmpty && !isFlyoutOpen && (
+            <Box
+              sx={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                pointerEvents: "none",
+                pl: isMobile ? 14 : 20,
+                pr: 2,
+              }}
+            >
+              <Box sx={{ maxWidth: 360, textAlign: "center", color: "text.secondary" }}>
+                <Typography variant="h6" gutterBottom>
+                  {t("empty_workspace_title")}
+                </Typography>
+                <Typography variant="body2" sx={{ mb: 2 }}>
+                  {t("empty_workspace_hint")}
+                </Typography>
+                <Button
+                  variant="outlined"
+                  sx={{ pointerEvents: "auto" }}
+                  onClick={() => setShowFileDialog(true)}
+                >
+                  {t("load_example")}
+                </Button>
+              </Box>
+            </Box>
+          )}
+          {blocklyWorkspace && !isWorkspaceEmpty && (
+            <WorkspaceMinimap
+              workspace={blocklyWorkspace}
+              minimized={isMinimapMinimized}
+              onToggle={() => setIsMinimapMinimized((minimized) => !minimized)}
+            />
+          )}
+        </Box>
+        {showPreview && (
+          <Box
+            sx={
+              isMobile
+                ? { height: "45%", flexShrink: 0, borderTop: 1, borderColor: "divider" }
+                : { width: 380, flexShrink: 0, borderLeft: 1, borderColor: "divider" }
+            }
+          >
+            <Preview compact={isMobile} />
+          </Box>
         )}
       </Box>
     </Box>

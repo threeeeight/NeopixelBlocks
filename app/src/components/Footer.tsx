@@ -1,5 +1,5 @@
 import { Preview as PreviewIcon, School } from "@mui/icons-material";
-import { IconButton, Link, Tooltip, Typography } from "@mui/material";
+import { IconButton, Link, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import Box from "@mui/material/Box";
 import type * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -11,11 +11,13 @@ const Footer: React.FC = () => {
   const { t } = useTranslation();
   const toggleShowSchool = useAppStore((state) => state.toggleShowSchool);
   const setShowPreview = useAppStore((state) => state.setShowPreview);
+  const showPreview = useAppStore((state) => state.showPreview);
+  const isMobile = useMediaQuery("(max-width:600px)");
   const runningInTauri = isTauri();
   const platform = getPlatform();
 
   return (
-    <Box display="flex" alignItems="center" p={2}>
+    <Box display="flex" alignItems="center" px={2} py={isMobile ? 0.5 : 2}>
       <Typography variant="body2" color="textSecondary">
         {t("made_with_love")}{" "}
         <Link href="https://3e8.studio" target="_blank">
@@ -23,7 +25,7 @@ const Footer: React.FC = () => {
         </Link>
       </Typography>
       <Box flex={1}></Box>
-      {!runningInTauri && platform === "other" && (
+      {!runningInTauri && platform === "other" && !isMobile && (
         <Link
           href="https://github.com/thomasgeissl/NeopixelBlocks/releases/latest"
           target="_blank"
@@ -33,7 +35,11 @@ const Footer: React.FC = () => {
         </Link>
       )}
       <Tooltip title={t("tooltip_open_simulator_preview")}>
-        <IconButton onClick={() => setShowPreview(true)}>
+        <IconButton
+          aria-label={t("tooltip_open_simulator_preview")}
+          color={showPreview ? "primary" : "default"}
+          onClick={() => setShowPreview(!showPreview)}
+        >
           <PreviewIcon />
         </IconButton>
       </Tooltip>

@@ -6,7 +6,6 @@ import {
   Chip,
   Dialog,
   DialogContent,
-  DialogTitle,
   FormControl,
   IconButton,
   InputLabel,
@@ -21,6 +20,7 @@ import {
   Tab,
   Tabs,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import TextField from "@mui/material/TextField";
 import * as React from "react";
@@ -41,6 +41,7 @@ import {
 } from "../utils/connectionModes";
 import DeviceActionButton from "./DeviceActionButton";
 import UploadDialog from "./UploadDialog";
+import DialogTitleWithClose from "./utils/DialogTitleWithClose";
 
 const LAYOUT_LABELS: Record<SimulatorLayout, string> = {
   line: "Line",
@@ -71,6 +72,7 @@ const Settings: React.FC = () => {
     (state) => state.syncActiveSimulatorLayoutToDevice,
   );
   const { t, i18n } = useTranslation();
+  const isMobile = useMediaQuery("(max-width:600px)");
   const [stripConfig, setStripConfig] = React.useState(deviceStripConfig);
   const [tabValue, setTabValue] = React.useState(0);
   const [stripAction, setStripAction] = React.useState<"read" | "apply" | null>(null);
@@ -239,14 +241,19 @@ const Settings: React.FC = () => {
       onClose={() => useAppStore.getState().setShowSettings(false)}
       maxWidth="md"
       fullWidth
+      fullScreen={isMobile}
     >
-      <DialogTitle>{t("settings")}</DialogTitle>
-      <DialogContent sx={{ paddingTop: 2, minWidth: 360 }}>
+      <DialogTitleWithClose onClose={() => useAppStore.getState().setShowSettings(false)}>
+        {t("settings")}
+      </DialogTitleWithClose>
+      <DialogContent sx={{ paddingTop: 2 }}>
         <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
           <Tabs
             value={tabValue}
             onChange={(_, newValue: number) => setTabValue(newValue)}
             aria-label="settings sections"
+            variant="scrollable"
+            scrollButtons="auto"
           >
             <Tab label={t("general")} id="settings-tab-0" aria-controls="settings-panel-0" />
             <Tab label={t("connection")} id="settings-tab-1" aria-controls="settings-panel-1" />

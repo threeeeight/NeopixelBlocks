@@ -12,6 +12,7 @@ import {
 } from "../utils/connectionModes";
 import WSQueue from "../WSQueue";
 import chase from "./examples/chase.json";
+import { STARTER_PROGRAM } from "./examples/starter";
 import type { FileExport } from "./fileExport";
 
 let deviceTransport: DeviceTransport | null = null;
@@ -223,7 +224,7 @@ const useAppStore = create<AppState>()(
           {
             id: uuidv4(),
             name: "Main",
-            content: null,
+            content: structuredClone(STARTER_PROGRAM),
             createdAt: Date.now(),
             updatedAt: Date.now(),
           },

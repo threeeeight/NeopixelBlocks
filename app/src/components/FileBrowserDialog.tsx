@@ -62,7 +62,7 @@ const FileBrowserDialog = ({
           ))}
         </List>
 
-        <ExamplesChooser />
+        <ExamplesChooser onLoaded={onClose} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{t("cancel")}</Button>

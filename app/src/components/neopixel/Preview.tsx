@@ -1,22 +1,21 @@
-import { PlayArrow, Stop as StopIcon } from "@mui/icons-material";
+import { Close, PlayArrow, Stop as StopIcon } from "@mui/icons-material";
 import {
   Box,
   Button,
-  Dialog,
-  DialogContent,
-  DialogTitle,
   FormControl,
+  IconButton,
   InputLabel,
   MenuItem,
-  Paper,
   Select,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  Tooltip,
   Typography,
 } from "@mui/material";
+import { useTranslation } from "react-i18next";
 import useAppStore from "../../stores/app";
 
 const defaultLed = { r: 0, g: 0, b: 0 };
@@ -32,7 +31,9 @@ const getGlowIntensity = (led: { r: number; g: number; b: number }) => {
   return brightness / 255;
 };
 
-const Preview = () => {
+/** `compact`: small panel (phones) - only show the LEDs, not the variable table. */
+const Preview = ({ compact = false }: { compact?: boolean }) => {
+  const { t } = useTranslation();
   const setShowPreview = useAppStore((state) => state.setShowPreview);
   const getActiveSimulatorLayout = useAppStore((state) => state.getActiveSimulatorLayout);
   const simulatorLayouts = useAppStore((state) => state.simulatorLayouts) ?? [];
@@ -62,12 +63,7 @@ const Preview = () => {
     const totalHeight = rows * (ledSize + spacing) + spacing;
 
     return (
-      <svg
-        width={totalWidth}
-        height={totalHeight}
-        viewBox={`0 0 ${totalWidth} ${totalHeight}`}
-        className="bg-gray-800 rounded-lg shadow-2xl"
-      >
+      <svg viewBox={`0 0 ${totalWidth} ${totalHeight}`}>
         <defs>
           {ledArray.map((led, i) => {
             const color = getLEDColor(led);
@@ -128,12 +124,7 @@ const Preview = () => {
     const totalHeight = ledSize + 2 * spacing;
 
     return (
-      <svg
-        width={Math.min(totalWidth, 800)}
-        height={totalHeight}
-        viewBox={`0 0 ${totalWidth} ${totalHeight}`}
-        className="bg-gray-800 rounded-lg shadow-2xl"
-      >
+      <svg viewBox={`0 0 ${totalWidth} ${totalHeight}`}>
         <defs>
           {ledArray.map((led, i) => {
             const color = getLEDColor(led);
@@ -185,12 +176,7 @@ const Preview = () => {
     const size = radius * 2 + spacing * 4;
 
     return (
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        className="bg-gray-800 rounded-lg shadow-2xl"
-      >
+      <svg viewBox={`0 0 ${size} ${size}`}>
         <defs>
           {ledArray.map((led, i) => {
             const color = getLEDColor(led);
@@ -249,85 +235,117 @@ const Preview = () => {
   };
 
   return (
-    <Dialog open={true} onClose={() => setShowPreview(false)} maxWidth={false}>
-      <DialogTitle>Simulator</DialogTitle>
-      <DialogContent sx={{ paddingTop: 2 }}>
-        <Box sx={{ mb: 2, display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-          {!isRunning ? (
-            <Button
-              variant="outlined"
-              color="primary"
-              size="small"
-              startIcon={<PlayArrow />}
-              onClick={() => requestSimulatorRun()}
-            >
-              Run
-            </Button>
-          ) : (
-            <Button
-              variant="outlined"
-              color="error"
-              size="small"
-              startIcon={<StopIcon />}
-              onClick={() => requestSimulatorStop()}
-            >
-              Stop
-            </Button>
-          )}
-          <FormControl size="small" sx={{ minWidth: 200 }}>
-            <InputLabel id="preview-choose-layout">Choose layout</InputLabel>
-            <Select
-              labelId="preview-choose-layout"
-              label="Choose layout"
-              value={activeSimulatorLayoutId ?? activeLayout?.id ?? ""}
-              onChange={(e) => setActiveSimulatorLayout(e.target.value || null)}
-            >
-              {simulatorLayouts.map((layout) => (
-                <MenuItem key={layout.id} value={layout.id}>
-                  {layout.name} ({layout.type}, {layout.pixelCount})
-                </MenuItem>
+    <Box
+      component="aside"
+      aria-label={t("simulator")}
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+        bgcolor: "background.paper",
+      }}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, pt: 1 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 500, flex: 1 }}>
+          {t("simulator")}
+        </Typography>
+        <Tooltip title={t("close_simulator")}>
+          <IconButton
+            aria-label={t("close_simulator")}
+            size="small"
+            onClick={() => setShowPreview(false)}
+          >
+            <Close fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </Box>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, py: 1 }}>
+        {!isRunning ? (
+          <Button
+            variant="contained"
+            color="secondary"
+            size="small"
+            startIcon={<PlayArrow />}
+            onClick={() => requestSimulatorRun()}
+            sx={{ flexShrink: 0 }}
+          >
+            {t("simulate")}
+          </Button>
+        ) : (
+          <Button
+            variant="outlined"
+            color="error"
+            size="small"
+            startIcon={<StopIcon />}
+            onClick={() => requestSimulatorStop()}
+            sx={{ flexShrink: 0 }}
+          >
+            {t("stop")}
+          </Button>
+        )}
+        <FormControl size="small" fullWidth sx={{ minWidth: 0 }}>
+          <InputLabel id="preview-choose-layout">{t("choose_layout")}</InputLabel>
+          <Select
+            labelId="preview-choose-layout"
+            label={t("choose_layout")}
+            value={activeSimulatorLayoutId ?? activeLayout?.id ?? ""}
+            onChange={(e) => setActiveSimulatorLayout(e.target.value || null)}
+          >
+            {simulatorLayouts.map((layout) => (
+              <MenuItem key={layout.id} value={layout.id}>
+                {layout.name} ({layout.pixelCount})
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      </Box>
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 120,
+          bgcolor: "#111",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          p: 1,
+          "& > svg": { width: "100%", height: "100%" },
+        }}
+      >
+        {renderLayout()}
+      </Box>
+      {!compact && Object.keys(simulatorVariables).length > 0 && (
+        <Box sx={{ maxHeight: "35%", overflow: "auto", px: 2, py: 1 }}>
+          <Typography variant="subtitle2" color="text.secondary">
+            {t("variable_inspector")}
+          </Typography>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>{t("variable_name")}</TableCell>
+                <TableCell>{t("variable_value")}</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {Object.entries(simulatorVariables).map(([name, value]) => (
+                <TableRow key={name}>
+                  <TableCell component="th" scope="row" sx={{ fontFamily: "monospace" }}>
+                    {name}
+                  </TableCell>
+                  <TableCell sx={{ fontFamily: "monospace" }}>
+                    {value === undefined
+                      ? "—"
+                      : typeof value === "object" && value !== null
+                        ? JSON.stringify(value)
+                        : String(value)}
+                  </TableCell>
+                </TableRow>
               ))}
-            </Select>
-          </FormControl>
+            </TableBody>
+          </Table>
         </Box>
-        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
-          <div className="flex items-center justify-center min-h-[200px] bg-gray-900 p-4">
-            {renderLayout()}
-          </div>
-          {Object.keys(simulatorVariables).length > 0 && (
-            <Paper variant="outlined" sx={{ p: 2, minWidth: 180, flexShrink: 0 }}>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Variable inspector
-              </Typography>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Variable</TableCell>
-                    <TableCell>Value</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {Object.entries(simulatorVariables).map(([name, value]) => (
-                    <TableRow key={name}>
-                      <TableCell component="th" scope="row" sx={{ fontFamily: "monospace" }}>
-                        {name}
-                      </TableCell>
-                      <TableCell sx={{ fontFamily: "monospace" }}>
-                        {value === undefined
-                          ? "—"
-                          : typeof value === "object" && value !== null
-                            ? JSON.stringify(value)
-                            : String(value)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Paper>
-          )}
-        </Box>
-      </DialogContent>
-    </Dialog>
+      )}
+    </Box>
   );
 };
 

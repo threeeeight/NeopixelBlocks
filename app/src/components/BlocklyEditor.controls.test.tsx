@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => {
       getViewMetrics: () => ({ left: 0, top: 0, width: 800, height: 600 }),
     }),
     getVariableMap: () => ({ getAllVariables: () => [] }),
-    getTopBlocks: () => [],
+    getTopBlocks: vi.fn((): unknown[] => []),
+    getFlyout: () => null,
     removeChangeListener: vi.fn(),
     scroll: vi.fn(),
     setScale: vi.fn(),
@@ -151,6 +152,7 @@ vi.mock("../serialUpload", () => ({
 describe("BlocklyEditor controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.workspace.getTopBlocks.mockReturnValue([]);
     mocks.workspaceToCode.mockReturnValue("");
     mocks.store.ip = "";
     mocks.store.connectionStatus = "connected";
@@ -197,6 +199,7 @@ describe("BlocklyEditor controls", () => {
     mocks.workspaceToCode.mockReturnValue("await setPixelColor(1, 2, 3, 4);\nawait show();\n");
 
     render(<BlocklyEditor />);
+    mocks.store.resetSimulator.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "tooltip_simulate" }));
 
     await waitFor(() => {
@@ -380,21 +383,37 @@ describe("BlocklyEditor controls", () => {
   });
 
   it("combines the connection IP and status and opens settings when clicked", () => {
-    mocks.store.ip = "";
+    mocks.store.ip = "192.168.1.50";
 
     render(<BlocklyEditor />);
 
-    expect(screen.getByText("no_ip_address_configured • connection_status_connected")).toBeTruthy();
+    expect(screen.getByText("192.168.1.50 • connection_status_connected")).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", {
-        name: "no_ip_address_configured • connection_status_connected",
+        name: "192.168.1.50 • connection_status_connected",
       }),
     );
 
     expect(mocks.store.setShowSettings).toHaveBeenCalledWith(true);
   });
 
+  it("shows a neutral 'not connected' status instead of an error", () => {
+    mocks.store.connectionStatus = "disconnected";
+
+    render(<BlocklyEditor />);
+
+    const chip = screen.getByText("not_connected").closest(".MuiChip-root");
+    expect(chip).toBeTruthy();
+    expect(chip?.className).not.toContain("colorError");
+  });
+
   it("uses an internally scrollable, pannable, zoomable workspace", () => {
+    mocks.workspace.getTopBlocks.mockReturnValue([
+      {
+        getRelativeToSurfaceXY: () => ({ x: 0, y: 0 }),
+        getHeightWidth: () => ({ width: 100, height: 40 }),
+      },
+    ]);
     render(<BlocklyEditor />);
 
     expect(screen.getByLabelText("workspace_overview")).toBeTruthy();
@@ -417,6 +436,12 @@ describe("BlocklyEditor controls", () => {
   });
 
   it("can minimize and restore the workspace overview", () => {
+    mocks.workspace.getTopBlocks.mockReturnValue([
+      {
+        getRelativeToSurfaceXY: () => ({ x: 0, y: 0 }),
+        getHeightWidth: () => ({ width: 100, height: 40 }),
+      },
+    ]);
     render(<BlocklyEditor />);
 
     fireEvent.click(screen.getByRole("button", { name: "tooltip_minimize_workspace_overview" }));
@@ -424,6 +449,26 @@ describe("BlocklyEditor controls", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "tooltip_show_workspace_overview" }));
     expect(screen.getByLabelText("workspace_overview")).toBeTruthy();
+  });
+
+  it("shows a start hint instead of the overview when the program is empty", () => {
+    mocks.store.activeTabId = "file-empty";
+    mocks.store.getActiveFile.mockReturnValue({ id: "file-empty", name: "Empty", content: null });
+
+    render(<BlocklyEditor />);
+
+    expect(screen.getByText("empty_workspace_title")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "load_example" })).toBeTruthy();
+    expect(screen.queryByLabelText("workspace_overview")).toBeNull();
+  });
+
+  it("clears the simulator when another file is opened", () => {
+    mocks.store.activeTabId = "file-2";
+    mocks.store.getActiveFile.mockReturnValue({ id: "file-2", name: "Other", content: null });
+
+    render(<BlocklyEditor />);
+
+    expect(mocks.store.resetSimulator).toHaveBeenCalled();
   });
 
   it("resets the viewport to the top-left when loading a file", () => {

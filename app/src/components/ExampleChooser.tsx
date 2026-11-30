@@ -1,9 +1,16 @@
 import { Box, Button, List, ListItem, ListItemText, Typography } from "@mui/material";
 import type React from "react";
+import { useTranslation } from "react-i18next";
 import type { File } from "../stores/app";
 import useAppStore from "../stores/app";
 
-const ExamplesChooser: React.FC = () => {
+interface ExamplesChooserProps {
+  /** Called after an example was opened, e.g. to close the surrounding dialog. */
+  onLoaded?: () => void;
+}
+
+const ExamplesChooser: React.FC<ExamplesChooserProps> = ({ onLoaded }) => {
+  const { t } = useTranslation();
   const examples = useAppStore((state) => state.examples);
 
   if (!examples || examples.length === 0) {
@@ -13,7 +20,7 @@ const ExamplesChooser: React.FC = () => {
   return (
     <Box>
       <Typography variant="h6" sx={{ mb: 1 }}>
-        Examples
+        {t("examples")}
       </Typography>
       <List>
         {examples.map((example: File) => (
@@ -26,26 +33,14 @@ const ExamplesChooser: React.FC = () => {
               variant="outlined"
               size="small"
               onClick={() => {
-                console.log("=== BEFORE IMPORT ===");
-                console.log("Example:", example);
-                console.log("Example.content:", example.content);
-                console.log("Type of content:", typeof example.content);
-
-                const fileId = useAppStore.getState().importFile({
+                useAppStore.getState().importFile({
                   name: example.name,
                   content: example.content,
                 });
-
-                console.log("=== AFTER IMPORT ===");
-                console.log("FileId:", fileId);
-
-                // Check what's actually in the store now
-                const file = useAppStore.getState().getFile(fileId);
-                console.log("File in store:", file);
-                console.log("File content in store:", file?.content);
+                onLoaded?.();
               }}
             >
-              Load
+              {t("load")}
             </Button>
           </ListItem>
         ))}

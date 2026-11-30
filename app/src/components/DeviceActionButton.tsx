@@ -31,6 +31,8 @@ interface DeviceActionButtonProps {
   onClick: () => void;
   onSelectMode: (mode: ConnectionMode) => void;
   onExportArduino?: () => void;
+  /** Icon-only main button (narrow screens); the label stays available as aria-label. */
+  compact?: boolean;
 }
 
 const DeviceActionButton = ({
@@ -47,6 +49,7 @@ const DeviceActionButton = ({
   onClick,
   onSelectMode,
   onExportArduino,
+  compact = false,
 }: DeviceActionButtonProps) => {
   const { t } = useTranslation();
   const menuId = useId();
@@ -66,9 +69,15 @@ const DeviceActionButton = ({
     <>
       <Tooltip title={tooltip}>
         <ButtonGroup color="primary" disabled={disabled} size={size} variant={variant}>
-          <Button aria-label={tooltip} onClick={onClick} startIcon={startIcon}>
-            {label}
-          </Button>
+          {compact ? (
+            <Button aria-label={tooltip} onClick={onClick} sx={{ minWidth: 0, px: 1 }}>
+              {startIcon}
+            </Button>
+          ) : (
+            <Button aria-label={tooltip} onClick={onClick} startIcon={startIcon}>
+              {label}
+            </Button>
+          )}
           <Button
             aria-controls={anchorEl ? menuId : undefined}
             aria-expanded={anchorEl ? "true" : undefined}

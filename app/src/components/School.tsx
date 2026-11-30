@@ -1,4 +1,4 @@
-import { Box, Dialog, DialogContent, DialogTitle, Tab, Tabs } from "@mui/material";
+import { Box, Dialog, DialogContent, Tab, Tabs, useMediaQuery } from "@mui/material";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import useAppStore from "../stores/app";
@@ -7,11 +7,13 @@ import LedAddressing from "./school/LedAddressing";
 import Programming from "./school/Programming";
 import RgbColors from "./school/RgbColors";
 import SystemArchitecture from "./school/SystemArchitecture";
+import DialogTitleWithClose from "./utils/DialogTitleWithClose";
 
 const School: React.FC = () => {
   const { t } = useTranslation();
 
   const [tabValue, setTabValue] = React.useState(0);
+  const isMobile = useMediaQuery("(max-width:600px)");
 
   const handleTabChange = (_: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
@@ -23,12 +25,21 @@ const School: React.FC = () => {
       onClose={() => useAppStore.getState().toggleShowSchool()}
       maxWidth="md"
       fullWidth
+      fullScreen={isMobile}
       sx={{ minHeight: "80vh" }}
     >
-      <DialogTitle>{t("information")}</DialogTitle>
+      <DialogTitleWithClose onClose={() => useAppStore.getState().toggleShowSchool()}>
+        {t("information")}
+      </DialogTitleWithClose>
       <DialogContent sx={{ paddingTop: 2 }}>
         <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
-          <Tabs value={tabValue} onChange={handleTabChange} aria-label="rgb and neopixel tabs">
+          <Tabs
+            value={tabValue}
+            onChange={handleTabChange}
+            aria-label="rgb and neopixel tabs"
+            variant="scrollable"
+            scrollButtons="auto"
+          >
             <Tab label={t("rgbColors")} id="tab-0" aria-controls="tabpanel-0" />
             <Tab label={t("neopixelAddressing")} id="tab-1" aria-controls="tabpanel-1" />
             <Tab label={t("programming")} id="tab-2" aria-controls="tabpanel-2" />
