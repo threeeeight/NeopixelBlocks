@@ -11,7 +11,11 @@ import {
 } from "@mui/material";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type ConnectionMode, getAvailableConnectionModes } from "../utils/connectionModes";
+import {
+  type ConnectionMode,
+  getAvailableConnectionModes,
+  serialUnavailableReason,
+} from "../utils/connectionModes";
 
 interface DeviceActionButtonProps {
   label: string;
@@ -107,7 +111,7 @@ const DeviceActionButton = ({
             secondary={
               serialAvailable
                 ? serialPort || t("no_serial_port_configured")
-                : t("serial_unavailable")
+                : t(serialUnavailableReason())
             }
           />
         </MenuItem>

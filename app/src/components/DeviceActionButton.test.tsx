@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../utils/connectionModes", () => ({
   getAvailableConnectionModes: () => mocks.modes,
+  serialUnavailableReason: () => "serial_unavailable",
 }));
 
 vi.mock("react-i18next", () => ({

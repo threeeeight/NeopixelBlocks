@@ -99,7 +99,10 @@ i18n.use(initReactI18next).init({
         refresh_serial_ports: "Refresh",
         serial_unavailable: "USB serial is not available in this browser or on this page.",
         websocket_unavailable:
-          "Wi-Fi upload is not available here because HTTPS blocks local WebSocket.",
+          "Wi-Fi is blocked on https pages. Open the app over http to use Wi-Fi.",
+        serial_unavailable_insecure: "USB needs a secure page. Open the app over https to use USB.",
+        serial_unavailable_browser:
+          "This browser has no USB support. Use Chrome or Edge on a computer.",
         apply_to_device: "Apply to device",
         read_from_device: "Read from device",
         applying_to_device: "Applying…",
@@ -272,7 +275,11 @@ i18n.use(initReactI18next).init({
         serial_unavailable:
           "USB-Serial ist in diesem Browser oder auf dieser Seite nicht verfügbar.",
         websocket_unavailable:
-          "WLAN-Upload ist hier nicht verfügbar, weil HTTPS lokale WebSockets blockiert.",
+          "WLAN ist auf https-Seiten blockiert. Öffne die App über http, um WLAN zu nutzen.",
+        serial_unavailable_insecure:
+          "USB braucht eine sichere Seite. Öffne die App über https, um USB zu nutzen.",
+        serial_unavailable_browser:
+          "Dieser Browser unterstützt kein USB. Nutze Chrome oder Edge auf einem Computer.",
         apply_to_device: "Auf Gerät anwenden",
         read_from_device: "Vom Gerät lesen",
         applying_to_device: "Wird angewendet…",
@@ -447,7 +454,11 @@ i18n.use(initReactI18next).init({
         refresh_serial_ports: "Actualizar",
         serial_unavailable: "USB serie no está disponible en este navegador o en esta página.",
         websocket_unavailable:
-          "La carga por Wi-Fi no está disponible aquí porque HTTPS bloquea el WebSocket local.",
+          "El Wi-Fi está bloqueado en páginas https. Abre la app por http para usar Wi-Fi.",
+        serial_unavailable_insecure:
+          "USB necesita una página segura. Abre la app por https para usar USB.",
+        serial_unavailable_browser:
+          "Este navegador no admite USB. Usa Chrome o Edge en un ordenador.",
         apply_to_device: "Aplicar al dispositivo",
         read_from_device: "Leer del dispositivo",
         applying_to_device: "Aplicando…",
@@ -614,7 +625,9 @@ i18n.use(initReactI18next).init({
         serial_port: "串口",
         refresh_serial_ports: "刷新",
         serial_unavailable: "此浏览器或页面不支持 USB 串口。",
-        websocket_unavailable: "此页面无法通过 Wi-Fi 上传，因为 HTTPS 会阻止本地 WebSocket。",
+        websocket_unavailable: "https 页面会阻止 Wi-Fi 连接。请通过 http 打开应用以使用 Wi-Fi。",
+        serial_unavailable_insecure: "USB 需要安全页面。请通过 https 打开应用以使用 USB。",
+        serial_unavailable_browser: "此浏览器不支持 USB。请在电脑上使用 Chrome 或 Edge。",
         apply_to_device: "应用到设备",
         read_from_device: "从设备读取",
         applying_to_device: "正在应用…",

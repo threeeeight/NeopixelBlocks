@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../utils/connectionModes", () => ({
   getAvailableConnectionModes: () => mocks.modes,
+  serialUnavailableReason: () => "serial_unavailable",
   isNativeSerialAvailable: () => mocks.nativeSerial,
 }));
 

@@ -29,6 +29,7 @@ import {
   type ConnectionMode,
   getAvailableConnectionModes,
   isNativeSerialAvailable,
+  serialUnavailableReason,
 } from "../utils/connectionModes";
 import { isTauri } from "../utils/isTauri";
 
@@ -173,7 +174,9 @@ const UploadDialog = ({
             </ListItemIcon>
             <ListItemText
               primary={t("upload_via_serial")}
-              secondary={serialAvailable ? t("upload_serial_description") : t("serial_unavailable")}
+              secondary={
+                serialAvailable ? t("upload_serial_description") : t(serialUnavailableReason())
+              }
             />
           </ListItemButton>
         </List>

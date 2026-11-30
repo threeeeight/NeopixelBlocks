@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { getAvailableConnectionModes, isNativeSerialAvailable } from "./connectionModes";
+import {
+  type ConnectionModeEnv,
+  getAvailableConnectionModes,
+  isNativeSerialAvailable,
+  serialUnavailableReason,
+} from "./connectionModes";
+
+const web = (overrides: Partial<ConnectionModeEnv>): ConnectionModeEnv => ({
+  isTauri: false,
+  platform: "other",
+  protocol: "https:",
+  hostname: "neopixel-blocks.cc",
+  hasWebSerial: false,
+  ...overrides,
+});
 
 describe("getAvailableConnectionModes", () => {
   it("offers both transports in Tauri desktop", () => {
@@ -83,5 +97,33 @@ describe("isNativeSerialAvailable", () => {
         hasWebSerial: true,
       }),
     ).toBe(false);
+  });
+});
+
+describe("HTTPS without Web Serial", () => {
+  it("offers nothing, because local ws:// is blocked as mixed content", () => {
+    expect(getAvailableConnectionModes(web({ hasWebSerial: false }))).toEqual([]);
+  });
+});
+
+describe("serialUnavailableReason", () => {
+  it("asks for https on an insecure http page", () => {
+    expect(serialUnavailableReason(web({ protocol: "http:" }))).toBe("serial_unavailable_insecure");
+  });
+
+  it("blames the browser on https without Web Serial", () => {
+    expect(serialUnavailableReason(web({}))).toBe("serial_unavailable_browser");
+  });
+
+  it("blames the browser on localhost without Web Serial", () => {
+    expect(serialUnavailableReason(web({ protocol: "http:", hostname: "localhost" }))).toBe(
+      "serial_unavailable_browser",
+    );
+  });
+
+  it("uses the generic text in the Tauri app", () => {
+    expect(serialUnavailableReason(web({ isTauri: true, platform: "ios" }))).toBe(
+      "serial_unavailable",
+    );
   });
 });

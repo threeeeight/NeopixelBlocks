@@ -37,6 +37,7 @@ import {
   type ConnectionMode,
   getAvailableConnectionModes,
   isNativeSerialAvailable,
+  serialUnavailableReason,
 } from "../utils/connectionModes";
 import DeviceActionButton from "./DeviceActionButton";
 import UploadDialog from "./UploadDialog";
@@ -320,7 +321,7 @@ const Settings: React.FC = () => {
                   secondary={
                     serialAvailable
                       ? serialPort || t("upload_serial_description")
-                      : t("serial_unavailable")
+                      : t(serialUnavailableReason())
                   }
                 />
               </ListItemButton>

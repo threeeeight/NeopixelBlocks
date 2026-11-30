@@ -5,7 +5,11 @@ import SerialQueue from "../SerialQueue";
 import { getGrantedWebSerialPort } from "../serialUpload";
 import TauriSerialQueue from "../TauriSerialQueue";
 import { type DeviceTransport, shouldUseNativeTransport, TauriWSQueue } from "../TauriWSQueue";
-import type { ConnectionChoice, ConnectionMode } from "../utils/connectionModes";
+import {
+  type ConnectionChoice,
+  type ConnectionMode,
+  isWebSocketAvailable,
+} from "../utils/connectionModes";
 import WSQueue from "../WSQueue";
 import chase from "./examples/chase.json";
 import type { FileExport } from "./fileExport";
@@ -418,7 +422,8 @@ const useAppStore = create<AppState>()(
               set({ connectionStatus: "disconnected" });
               return;
             }
-            if (!ip) {
+            // On https pages the browser blocks ws://, so don't even try.
+            if (!ip || !isWebSocketAvailable()) {
               set({ connectionStatus: "disconnected" });
               return;
             }
@@ -433,6 +438,11 @@ const useAppStore = create<AppState>()(
             const ip = get().ip;
             if (!ip) {
               throw new Error("No microcontroller IP address configured");
+            }
+            if (!isWebSocketAvailable()) {
+              throw new Error(
+                "Wi-Fi connection is blocked on https pages. Open the app over http to use Wi-Fi.",
+              );
             }
             set({ connectionType: "websocket" });
             await replaceTransport(createWsQueue(ip), "websocket");
@@ -474,7 +484,7 @@ const useAppStore = create<AppState>()(
               }
               return false;
             }
-            if (ip) {
+            if (ip && isWebSocketAvailable()) {
               await get().connectDevice({ mode: "websocket" });
               return true;
             }
@@ -496,7 +506,7 @@ const useAppStore = create<AppState>()(
                 set({ connectionStatus: "disconnected" });
                 return;
               }
-            } else if (ip) {
+            } else if (ip && isWebSocketAvailable()) {
               await replaceTransport(createWsQueue(ip), "websocket");
             } else {
               set({ connectionStatus: "disconnected" });
