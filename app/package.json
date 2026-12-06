@@ -8,6 +8,7 @@
     "prepare": "cd .. && husky",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:esp": "tsc -b && vite build --mode esp",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "vitest run",
