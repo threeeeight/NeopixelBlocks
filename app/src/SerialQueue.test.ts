@@ -90,6 +90,32 @@ describe("SerialQueue", () => {
     await queue.close();
   });
 
+  it("routes reply-expecting commands through request and assigns an id", async () => {
+    const encoder = new TextEncoder();
+    const { port, written } = createMockPort([encoder.encode('{"status":"ok","ack":1}\n')]);
+    const queue = new SerialQueue(port);
+
+    await queue.queueSend({ cmd: "saveJS", code: "show();" });
+
+    expect(JSON.parse(new TextDecoder().decode(written[0]))).toEqual({
+      cmd: "saveJS",
+      code: "show();",
+      id: 1,
+    });
+    await queue.close();
+  });
+
+  it("rejects queueSend when a reply-expecting command fails", async () => {
+    const encoder = new TextEncoder();
+    const { port } = createMockPort([
+      encoder.encode('{"status":"error","error":"save_failed","ack":1}\n'),
+    ]);
+    const queue = new SerialQueue(port);
+
+    await expect(queue.queueSend({ cmd: "saveJS", code: "" })).rejects.toThrow("save_failed");
+    await queue.close();
+  });
+
   it("treats LED commands as success when no error arrives", async () => {
     vi.useFakeTimers();
     const { port, written } = createMockPort([]);

@@ -68,7 +68,7 @@ export default class SerialQueue implements DeviceTransport {
 
   public async queueSend(message: Record<string, unknown>): Promise<void> {
     await this.ready;
-    const payload = { ...message, id: message.id ?? this.currentId++ };
+    const payload: Record<string, unknown> = { ...message, id: message.id ?? this.currentId++ };
     if (commandExpectsImmediateReply(payload.cmd)) {
       await this.request(payload);
       return;
