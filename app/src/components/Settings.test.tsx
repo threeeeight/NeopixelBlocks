@@ -174,6 +174,9 @@ describe("Settings strip configuration", () => {
     expect(screen.getByText("connection_status_connected")).toBeTruthy();
     expect(screen.getByRole("button", { name: "upload_via_serial" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "upload_via_websocket" })).toBeTruthy();
+    // The controller's own Wi-Fi settings live with the connection settings.
+    expect(screen.getByText("device_wifi")).toBeTruthy();
+    expect(screen.getByLabelText("wifi_ssid")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "simulator" }));
 

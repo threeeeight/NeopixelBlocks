@@ -162,6 +162,20 @@ i18n.use(initReactI18next).init({
         serial_unavailable_browser:
           "This browser has no USB support. Use Chrome or Edge on a computer.",
         apply_to_device: "Apply to device",
+        device_wifi: "Controller's Wi-Fi network",
+        device_wifi_hint:
+          "Let the controller join your Wi-Fi. Afterwards it is no longer reachable on its own network: connect this computer to the same Wi-Fi and open the address shown below. If it cannot join, it opens its own network again after about 15 seconds.",
+        wifi_ssid: "Network name",
+        wifi_password: "Password",
+        wifi_password_hint: "Empty for open networks",
+        save_wifi_to_device: "Save to device",
+        saving_wifi: "Saving…",
+        wifi_saved:
+          'Saved. The controller now joins "{{ssid}}". Connect to that network and open {{url}}',
+        wifi_saved_no_url: 'Saved. The controller now joins "{{ssid}}".',
+        wifi_invalid_ssid: "Enter a network name (up to 32 characters).",
+        wifi_invalid_password:
+          "Wi-Fi passwords have 8 to 63 characters. Leave it empty for open networks.",
         read_from_device: "Read from device",
         applying_to_device: "Applying…",
         reading_from_device: "Reading…",
@@ -383,6 +397,20 @@ i18n.use(initReactI18next).init({
         serial_unavailable_browser:
           "Dieser Browser unterstützt kein USB. Nutze Chrome oder Edge auf einem Computer.",
         apply_to_device: "Auf Gerät anwenden",
+        device_wifi: "WLAN des Controllers",
+        device_wifi_hint:
+          "Lass den Controller deinem WLAN beitreten. Danach ist er nicht mehr über sein eigenes Netzwerk erreichbar: Verbinde diesen Computer mit demselben WLAN und öffne die unten angezeigte Adresse. Klappt die Verbindung nicht, öffnet er nach etwa 15 Sekunden wieder sein eigenes Netzwerk.",
+        wifi_ssid: "Netzwerkname",
+        wifi_password: "Passwort",
+        wifi_password_hint: "Leer für offene Netzwerke",
+        save_wifi_to_device: "Auf Gerät speichern",
+        saving_wifi: "Speichern…",
+        wifi_saved:
+          "Gespeichert. Der Controller verbindet sich jetzt mit „{{ssid}}“. Verbinde dich mit diesem Netzwerk und öffne {{url}}",
+        wifi_saved_no_url: "Gespeichert. Der Controller verbindet sich jetzt mit „{{ssid}}“.",
+        wifi_invalid_ssid: "Gib einen Netzwerknamen ein (bis zu 32 Zeichen).",
+        wifi_invalid_password:
+          "WLAN-Passwörter haben 8 bis 63 Zeichen. Für offene Netzwerke leer lassen.",
         read_from_device: "Vom Gerät lesen",
         applying_to_device: "Wird angewendet…",
         reading_from_device: "Wird gelesen…",
@@ -606,6 +634,20 @@ i18n.use(initReactI18next).init({
         serial_unavailable_browser:
           "Este navegador no admite USB. Usa Chrome o Edge en un ordenador.",
         apply_to_device: "Aplicar al dispositivo",
+        device_wifi: "Red Wi-Fi del controlador",
+        device_wifi_hint:
+          "Haz que el controlador se una a tu Wi-Fi. Después ya no estará disponible en su propia red: conecta este ordenador a la misma Wi-Fi y abre la dirección que aparece abajo. Si no puede conectarse, vuelve a abrir su propia red tras unos 15 segundos.",
+        wifi_ssid: "Nombre de la red",
+        wifi_password: "Contraseña",
+        wifi_password_hint: "Vacía para redes abiertas",
+        save_wifi_to_device: "Guardar en el dispositivo",
+        saving_wifi: "Guardando…",
+        wifi_saved:
+          "Guardado. El controlador se une ahora a «{{ssid}}». Conéctate a esa red y abre {{url}}",
+        wifi_saved_no_url: "Guardado. El controlador se une ahora a «{{ssid}}».",
+        wifi_invalid_ssid: "Introduce un nombre de red (hasta 32 caracteres).",
+        wifi_invalid_password:
+          "Las contraseñas Wi-Fi tienen de 8 a 63 caracteres. Déjala vacía para redes abiertas.",
         read_from_device: "Leer del dispositivo",
         applying_to_device: "Aplicando…",
         reading_from_device: "Leyendo…",
@@ -816,6 +858,18 @@ i18n.use(initReactI18next).init({
         serial_unavailable_insecure: "USB 需要安全页面。请通过 https 打开应用以使用 USB。",
         serial_unavailable_browser: "此浏览器不支持 USB。请在电脑上使用 Chrome 或 Edge。",
         apply_to_device: "应用到设备",
+        device_wifi: "控制器的 Wi-Fi 网络",
+        device_wifi_hint:
+          "让控制器加入你的 Wi-Fi。之后它的自有网络将不再可用：请把这台电脑连接到同一个 Wi-Fi，然后打开下方显示的地址。如果无法连接，它会在大约 15 秒后重新开启自己的网络。",
+        wifi_ssid: "网络名称",
+        wifi_password: "密码",
+        wifi_password_hint: "开放网络请留空",
+        save_wifi_to_device: "保存到设备",
+        saving_wifi: "正在保存…",
+        wifi_saved: "已保存。控制器正在加入“{{ssid}}”。请连接该网络并打开 {{url}}",
+        wifi_saved_no_url: "已保存。控制器正在加入“{{ssid}}”。",
+        wifi_invalid_ssid: "请输入网络名称（最多 32 个字符）。",
+        wifi_invalid_password: "Wi-Fi 密码为 8 到 63 个字符。开放网络请留空。",
         read_from_device: "从设备读取",
         applying_to_device: "正在应用…",
         reading_from_device: "正在读取…",

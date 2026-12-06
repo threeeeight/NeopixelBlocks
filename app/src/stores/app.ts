@@ -10,6 +10,8 @@ import {
   type ConnectionMode,
   isWebSocketAvailable,
 } from "../utils/connectionModes";
+import { servedFromDeviceHost } from "../utils/deviceHost";
+import { validateWifiCredentials } from "../utils/wifiCredentials";
 import WSQueue from "../WSQueue";
 import chase from "./examples/chase.json";
 import { STARTER_PROGRAM } from "./examples/starter";
@@ -182,6 +184,14 @@ export type AppState = {
   queueSend: (data: any) => void;
   fetchDeviceStripConfig: () => Promise<void>;
   applyDeviceStripConfig: (config: StripConfig) => Promise<boolean>;
+  /**
+   * Saves Wi-Fi credentials on the device, which then joins that network.
+   * Resolves with the hostname the device answers to (`<hostname>.local`).
+   */
+  applyDeviceWifi: (
+    ssid: string,
+    password: string,
+  ) => Promise<{ ok: true; hostname: string } | { ok: false; error: string }>;
 
   // File management
   createFile: (name: string, initialContent?: any) => string; // Returns file ID
@@ -261,6 +271,11 @@ const useAppStore = create<AppState>()(
 
         init: () => {
           set({ connectionStatus: "unknown" });
+          // Served by the controller itself: talk to it over Wi-Fi at the page's host.
+          const deviceHost = servedFromDeviceHost();
+          if (deviceHost) {
+            set({ ip: deviceHost, connectionType: "websocket" });
+          }
           void get().reconnect();
           const oldPingIntervalId = get().pingIntervalId;
           if (oldPingIntervalId) {
@@ -582,6 +597,28 @@ const useAppStore = create<AppState>()(
                 error instanceof Error ? error.message : "Could not apply strip configuration",
             });
             return false;
+          }
+        },
+
+        applyDeviceWifi: async (ssid, password) => {
+          const invalid = validateWifiCredentials(ssid, password);
+          if (invalid) return { ok: false, error: invalid };
+          if (!(await get().ensureDeviceConnection()) || !deviceTransport) {
+            return { ok: false, error: "Choose a device connection first" };
+          }
+          try {
+            const response = await deviceTransport.request({
+              cmd: "setCredentials",
+              ssid,
+              password,
+            });
+            const hostname = typeof response.hostname === "string" ? response.hostname : "";
+            return { ok: true, hostname };
+          } catch (error) {
+            return {
+              ok: false,
+              error: error instanceof Error ? error.message : "Could not save Wi-Fi settings",
+            };
           }
         },
 

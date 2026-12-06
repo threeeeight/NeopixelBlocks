@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:esp": "tsc -b && vite build --mode esp",
+    "export:esp": "npm run build:esp && node scripts/export-webapp.mjs",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "vitest run",

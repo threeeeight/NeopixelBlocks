@@ -118,6 +118,12 @@ class WSQueue implements DeviceTransport {
         return;
       }
 
+      // setCredentials answers with the device's hostname instead of an ack.
+      if (data.status === "ok" && data.hostname !== undefined) {
+        this.resolveRequest(data);
+        return;
+      }
+
       if (data.status === "ok" && data.ack !== undefined) {
         this.settleAck(Number(data.ack));
         return;

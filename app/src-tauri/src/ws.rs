@@ -315,6 +315,11 @@ fn handle_message(
             for reply in pending_pings.drain(..) {
                 let _ = reply.send(true);
             }
+        } else if message.get("hostname").is_some() {
+            // setCredentials answers with the device's hostname instead of an ack.
+            if let Some(request) = pending_requests.pop_front() {
+                let _ = request.reply.send(Ok(message));
+            }
         } else if let Some(id) = message.get("ack").and_then(Value::as_u64) {
             if let Some(command) = pending_commands.remove(&id) {
                 let _ = command.reply.send(Ok(()));
@@ -377,5 +382,44 @@ fn fail_pending(
     }
     for reply in pending_pings.drain(..) {
         let _ = reply.send(false);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pending_request() -> (VecDeque<PendingRequest>, oneshot::Receiver<Result<Value, String>>) {
+        let (reply, receiver) = oneshot::channel();
+        let mut requests = VecDeque::new();
+        requests.push_back(PendingRequest { reply });
+        (requests, receiver)
+    }
+
+    #[test]
+    fn set_credentials_reply_resolves_the_pending_request() {
+        let (mut requests, mut receiver) = pending_request();
+        handle_message(
+            r#"{"status":"ok","ssid":"Home","hostname":"neopixels-1234"}"#,
+            &mut HashMap::new(),
+            &mut requests,
+            &mut Vec::new(),
+        );
+        let reply = receiver.try_recv().expect("request resolved").expect("ok reply");
+        assert_eq!(reply["hostname"], "neopixels-1234");
+        assert!(requests.is_empty());
+    }
+
+    #[test]
+    fn strip_config_reply_still_resolves_the_pending_request() {
+        let (mut requests, mut receiver) = pending_request();
+        handle_message(
+            r#"{"status":"ok","pin":2,"pixelCount":64,"colorOrder":"GRB"}"#,
+            &mut HashMap::new(),
+            &mut requests,
+            &mut Vec::new(),
+        );
+        let reply = receiver.try_recv().expect("request resolved").expect("ok reply");
+        assert_eq!(reply["pixelCount"], 64);
     }
 }

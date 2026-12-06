@@ -40,6 +40,7 @@ import {
   serialUnavailableReason,
 } from "../utils/connectionModes";
 import DeviceActionButton from "./DeviceActionButton";
+import DeviceWifiSettings from "./DeviceWifiSettings";
 import UploadDialog from "./UploadDialog";
 import DialogTitleWithClose from "./utils/DialogTitleWithClose";
 
@@ -397,6 +398,7 @@ const Settings: React.FC = () => {
             {(connectionError || serialPortsError) && (
               <Alert severity="error">{connectionError || serialPortsError}</Alert>
             )}
+            <DeviceWifiSettings />
           </Box>
         )}
 

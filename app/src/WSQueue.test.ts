@@ -91,6 +91,20 @@ describe("WSQueue", () => {
     });
   });
 
+  it("resolves a setCredentials request by the hostname in the reply", async () => {
+    const queue = createQueue();
+    const socket = openLatest();
+
+    const response = queue.request({ cmd: "setCredentials", ssid: "Home", password: "secret123" });
+    socket.reply({ status: "ok", ssid: "Home", hostname: "neopixels-1234" });
+
+    await expect(response).resolves.toEqual({
+      status: "ok",
+      ssid: "Home",
+      hostname: "neopixels-1234",
+    });
+  });
+
   it("rejects queueSend and request while the socket is not open", async () => {
     const queue = createQueue();
 
