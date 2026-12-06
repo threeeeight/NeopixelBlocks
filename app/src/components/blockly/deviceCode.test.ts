@@ -281,6 +281,89 @@ describe.skipIf(!hasLibrary)("device code runs in TinyJS", () => {
     expect(runInTinyJs("change-negative", code).calls).toEqual(["setPixelColor(5,1,2,3)"]);
   });
 
+  it("every math block variant computes like JavaScript", () => {
+    const arithmetic = (OP: string, a: number, b: number) => ({
+      type: "math_arithmetic",
+      fields: { OP },
+      inputs: { A: num(a), B: num(b) },
+    });
+    const round = (OP: string, n: number) => ({
+      type: "math_round",
+      fields: { OP },
+      inputs: { NUM: num(n) },
+    });
+    const property = (PROPERTY: string, n: number, divisor?: number) => ({
+      type: "math_number_property",
+      fields: { PROPERTY },
+      inputs: {
+        NUMBER_TO_CHECK: num(n),
+        ...(divisor === undefined ? {} : { DIVISOR: num(divisor) }),
+      },
+    });
+    // [value block, expected result]; booleans arrive as 0/1
+    const cases: [object, number][] = [
+      [arithmetic("ADD", 7, 2), 9],
+      [arithmetic("MINUS", 7, 2), 5],
+      [arithmetic("MULTIPLY", 7, 2), 14],
+      [arithmetic("DIVIDE", 8, 2), 4],
+      [arithmetic("POWER", 7, 2), 49],
+      [round("ROUND", 2.5), 3],
+      [round("ROUND", 2.4), 2],
+      [round("ROUNDUP", 2.1), 3],
+      [round("ROUNDDOWN", 2.9), 2],
+      [property("EVEN", 7), 0],
+      [property("ODD", 7), 1],
+      [property("PRIME", 7), 1],
+      [property("PRIME", 25), 0],
+      [property("WHOLE", 7), 1],
+      [property("POSITIVE", 7), 1],
+      [property("NEGATIVE", 7), 0],
+      [property("DIVISIBLE_BY", 9, 3), 1],
+      [
+        {
+          type: "math_random_int",
+          inputs: { FROM: num(4), TO: num(4) },
+        },
+        4,
+      ],
+    ];
+    // Chain: x = result; set pixel i to (x, 0, 0) for every case, then "set all pixels".
+    // Going through a variable lets boolean blocks feed the number input.
+    let chain: object = {
+      type: "neopixel_set_all_pixels",
+      inputs: { R: num(1), G: num(2), B: num(3) },
+    };
+    for (let i = cases.length - 1; i >= 0; i--) {
+      chain = {
+        type: "variables_set",
+        fields: { VAR: { id: "v_x" } },
+        inputs: { VALUE: { block: cases[i][0] } },
+        next: {
+          block: {
+            type: "neopixel_set_pixel",
+            inputs: {
+              INDEX: num(i),
+              R: { block: { type: "variables_get", fields: { VAR: { id: "v_x" } } } },
+              G: num(0),
+              B: num(0),
+            },
+            next: { block: chain },
+          },
+        },
+      };
+    }
+    const code = deviceCode({
+      blocks: { languageVersion: 0, blocks: [chain] },
+      variables: [{ name: "x", id: "v_x" }],
+    });
+    const result = runInTinyJs("math-variants", code);
+    expect(result.error, code).toBe("");
+    expect(result.calls).toEqual([
+      ...cases.map(([, expected], i) => `setPixelColor(${i},${expected},0,0)`),
+      "setColor(1,2,3)",
+    ]);
+  });
+
   it("starter lights every pixel blue and shows", () => {
     const result = runInTinyJs("starter-calls", deviceCode(PROGRAMS.starter, 3));
     expect(result.calls).toEqual(

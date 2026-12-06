@@ -14,7 +14,7 @@
 
 #include "TinyJS.h"
 #include "TinyJS_Functions.h"
-#include "TinyJS_MathFunctions.h"
+#include "TinyJS_Extras.h"
 
 static std::ostringstream calls;
 static int callCount = 0;
@@ -64,8 +64,9 @@ int main(int argc, char **argv) {
     callCount = 0;
 
     CTinyJS js;
+    // Same registrations as NeopixelCommander::initJs()
     registerFunctions(&js);
-    registerMathFunctions(&js);
+    registerTinyJsExtras(&js);
     js.addNative("function Math.random()", js_random, nullptr);
     js.addNative("function setPixelColor(index, r, g, b)", js_setPixelColor, nullptr);
     js.addNative("function setColor(r, g, b)", js_setColor, nullptr);
