@@ -15,6 +15,19 @@ export function prependPixelCountVariables(code: string, pixelCount: number) {
   return `var ${pixelCountName} = ${count};\nvar ${lastPixelIndexName} = ${count - 1};\n${code}`;
 }
 
+/**
+ * Generates code for the firmware's TinyJS interpreter: plain synchronous calls
+ * (no `await`), with the built-in pixel count variables prepended.
+ */
+export function workspaceToDeviceCode(workspace: Blockly.Workspace, pixelCount: number): string {
+  setUploadMode(true);
+  try {
+    return prependPixelCountVariables(javascriptGenerator.workspaceToCode(workspace), pixelCount);
+  } finally {
+    setUploadMode(false);
+  }
+}
+
 function isBuiltInPixelVariable(block: Blockly.Block) {
   const variable = block.workspace.getVariableById(block.getFieldValue("VAR"));
   return variable
@@ -42,7 +55,29 @@ const standardVariableChangeGenerator = (javascriptGenerator as any).forBlock["m
   if (isBuiltInPixelVariable(block)) {
     return "// Built-in pixel variables are read-only.\n";
   }
+  if (isUploadMode) {
+    // TinyJS has no `typeof`; the standard generator emits
+    // `x = (typeof x === 'number' ? x : 0) + delta;`.
+    const name = generator.getVariableName(block.getFieldValue("VAR"));
+    const delta = generator.valueToCode(block, "DELTA", Order.ADDITION) || "0";
+    return `${name} = (${name} == undefined ? 0 : ${name}) + ${delta};\n`;
+  }
   return standardVariableChangeGenerator(block, generator);
+};
+
+const standardNumberGenerator = (javascriptGenerator as any).forBlock["math_number"];
+
+(javascriptGenerator as any).forBlock["math_number"] = (
+  block: Blockly.Block,
+  generator: typeof javascriptGenerator,
+) => {
+  const [code, order] = standardNumberGenerator(block, generator);
+  // TinyJS only parses unary minus at the start of an expression, so
+  // `a - -1` fails while `a - (-1)` works.
+  if (isUploadMode && code.startsWith("-")) {
+    return [`(${code})`, Order.ATOMIC];
+  }
+  return [code, order];
 };
 
 // Define code generators

@@ -71,7 +71,7 @@ const mocks = vi.hoisted(() => {
     workspace,
     inject,
     workspaceToCode: vi.fn(),
-    setUploadMode: vi.fn(),
+    workspaceToDeviceCode: vi.fn(),
     prependPixelCountVariables: vi.fn((code: string) => code),
     ensurePixelCountVariables: vi.fn(),
     modes: ["websocket", "serial"] as Array<"websocket" | "serial">,
@@ -106,7 +106,7 @@ vi.mock("./blockly/Blockly", () => ({
 }));
 
 vi.mock("./blockly/generator", () => ({
-  setUploadMode: mocks.setUploadMode,
+  workspaceToDeviceCode: mocks.workspaceToDeviceCode,
   prependPixelCountVariables: mocks.prependPixelCountVariables,
 }));
 
@@ -232,7 +232,7 @@ describe("BlocklyEditor controls", () => {
   });
 
   it("uploads generated code over the remembered connection", async () => {
-    mocks.workspaceToCode.mockReturnValue("setPixelColor(0, 255, 0, 0);");
+    mocks.workspaceToDeviceCode.mockReturnValue("setPixelColor(0, 255, 0, 0);");
 
     render(<BlocklyEditor />);
     fireEvent.click(screen.getByRole("button", { name: "tooltip_upload" }));
@@ -246,12 +246,7 @@ describe("BlocklyEditor controls", () => {
     });
     expect(screen.queryByText("upload_choose_connection")).toBeNull();
     expect(mocks.store.connectDevice).not.toHaveBeenCalled();
-    expect(mocks.setUploadMode).toHaveBeenNthCalledWith(1, true);
-    expect(mocks.setUploadMode).toHaveBeenLastCalledWith(false);
-    expect(mocks.prependPixelCountVariables).toHaveBeenCalledWith(
-      "setPixelColor(0, 255, 0, 0);",
-      64,
-    );
+    expect(mocks.workspaceToDeviceCode).toHaveBeenCalledWith(mocks.workspace, 64);
   });
 
   it("exposes Wi-Fi and USB serial from the Run chevron when both are available", () => {

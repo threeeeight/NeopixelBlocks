@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Blockly, { ensurePixelCountVariables, PIXEL_COUNT_VARIABLES } from "./blockly/Blockly";
 import "./blockly/generator";
 import { javascriptGenerator } from "blockly/javascript";
-import { prependPixelCountVariables, setUploadMode } from "./blockly/generator";
+import { prependPixelCountVariables, workspaceToDeviceCode } from "./blockly/generator";
 import "blockly/blocks";
 import {
   Circle,
@@ -400,16 +400,8 @@ const BlocklyEditor = () => {
   };
 
   const uploadCode = async () => {
-    setUploadMode(true);
-    try {
-      const code = prependPixelCountVariables(
-        javascriptGenerator.workspaceToCode(workspace.current!),
-        deviceStripConfig.pixelCount,
-      );
-      await queueSend({ cmd: "saveJS", code, id: 1 });
-    } finally {
-      setUploadMode(false);
-    }
+    const code = workspaceToDeviceCode(workspace.current!, deviceStripConfig.pixelCount);
+    await queueSend({ cmd: "saveJS", code, id: 1 });
   };
 
   const startDeviceAction = async (action: "run" | "upload") => {
