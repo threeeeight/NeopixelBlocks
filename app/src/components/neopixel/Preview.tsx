@@ -304,7 +304,8 @@ const Preview = ({ compact = false }: { compact?: boolean }) => {
         sx={{
           flex: 1,
           minHeight: 120,
-          bgcolor: "#111",
+          // Theme background (same as toolbar/footer): off (black) LEDs stay visible.
+          bgcolor: "background.default",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",

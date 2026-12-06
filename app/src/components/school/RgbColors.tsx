@@ -13,9 +13,8 @@ const RgbColors = ({ tabValue, index }: { tabValue: number; index: number }) => 
 
   return (
     <TabPanel value={tabValue} index={index}>
-      <Typography variant="body1" gutterBottom></Typography>
       <Typography variant="body1" gutterBottom>
-        {t("rgbRange")}
+        {t("rgbRanges")}
       </Typography>
 
       <Box sx={{ mt: 3, display: "flex", gap: 1, flexWrap: "wrap" }}>
@@ -31,7 +30,7 @@ const RgbColors = ({ tabValue, index }: { tabValue: number; index: number }) => 
             setB(0);
           }}
         >
-          {t("orange")}:
+          {t("orange")}
         </Button>
         <Button
           variant="outlined"
@@ -135,11 +134,12 @@ const RgbColors = ({ tabValue, index }: { tabValue: number; index: number }) => 
           sx={{ color: "primary.main" }}
         />
 
-        <Box sx={{ mt: 4, display: "flex", gap: 3, alignItems: "center" }}>
+        <Box sx={{ mt: 4, display: "flex", gap: 3, alignItems: "center", flexWrap: "wrap" }}>
           <Box
             sx={{
-              width: 200,
-              height: 200,
+              width: { xs: 120, sm: 200 },
+              height: { xs: 120, sm: 200 },
+              flexShrink: 0,
               backgroundColor: rgbColor,
               border: "2px solid #ccc",
               borderRadius: 2,

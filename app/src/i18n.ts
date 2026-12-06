@@ -6,6 +6,21 @@ const savedLanguage =
     ? localStorage.getItem("neopixel-blocks-language")
     : null;
 
+const SUPPORTED_LANGUAGES = ["en", "de", "es", "zh"] as const;
+
+/** First supported language from the browser settings, e.g. "de-AT" -> "de"; English otherwise. */
+export function detectBrowserLanguage(
+  languages: readonly string[] = typeof navigator === "undefined"
+    ? []
+    : (navigator.languages ?? [navigator.language]),
+): string {
+  for (const language of languages) {
+    const base = language?.toLowerCase().split("-")[0];
+    if ((SUPPORTED_LANGUAGES as readonly string[]).includes(base)) return base;
+  }
+  return "en";
+}
+
 i18n.use(initReactI18next).init({
   resources: {
     en: {
@@ -103,6 +118,36 @@ i18n.use(initReactI18next).init({
         variable_value: "Value",
         close_simulator: "Close simulator",
         close: "Close",
+        programming: "Programming",
+        systemArchitecture: "System Architecture",
+        purple: "Purple",
+        download_desktop_app: "Download desktop app",
+        drop_json_to_import: "Drop a JSON file to import it",
+        file_name: "File name",
+        example_created: "Created: {{date}}",
+        physical_led_strip: "Physical LED strip",
+        file_deleted: '"{{name}}" deleted',
+        undo: "Undo",
+        physical_led_strip_hint:
+          "These settings are saved on the connected device. Applying them restarts and clears the LED strip; the values from your program are only used until the device has been configured.",
+        color_order_hint:
+          "Color order only affects real LEDs. Most WS2812/NeoPixel strips use GRB.",
+        match_simulator_layout: "Match active simulator layout",
+        simulator_layouts: "Simulator layouts",
+        simulator_layouts_hint:
+          "Choose which layout to use when simulating. You can add and edit layouts below.",
+        add_layout: "Add layout",
+        layout_line: "Line",
+        layout_matrix: "Matrix",
+        layout_ring: "Ring",
+        untitled_file: "Untitled {{number}}",
+        gpio_pin: "GPIO pin",
+        pixels: "Pixels",
+        color_order: "Color order",
+        rename: "Rename",
+        rename_file: "Rename file",
+        export_file: "Export",
+        builtin_variable_warning: "{{name}} is set automatically; assignments are ignored.",
         upload_choose_connection: "Choose a connection",
         upload_via_websocket: "Wi-Fi (WebSocket)",
         upload_via_serial: "USB Serial",
@@ -291,6 +336,37 @@ i18n.use(initReactI18next).init({
         variable_value: "Wert",
         close_simulator: "Simulator schließen",
         close: "Schließen",
+        programming: "Programmierung",
+        systemArchitecture: "Systemarchitektur",
+        purple: "Lila",
+        download_desktop_app: "Desktop-App herunterladen",
+        drop_json_to_import: "JSON-Datei hier ablegen, um sie zu importieren",
+        file_name: "Dateiname",
+        example_created: "Erstellt: {{date}}",
+        physical_led_strip: "Echter LED-Streifen",
+        file_deleted: "„{{name}}“ gelöscht",
+        undo: "Rückgängig",
+        physical_led_strip_hint:
+          "Diese Einstellungen werden auf dem verbundenen Gerät gespeichert. Beim Übernehmen wird der LED-Streifen neu gestartet und gelöscht; die Werte aus deinem Programm gelten nur, bis das Gerät eingerichtet ist.",
+        color_order_hint:
+          "Die Farbreihenfolge betrifft nur echte LEDs. Die meisten WS2812/NeoPixel-Streifen nutzen GRB.",
+        match_simulator_layout: "Aktives Simulator-Layout übernehmen",
+        simulator_layouts: "Simulator-Layouts",
+        simulator_layouts_hint:
+          "Wähle, welches Layout beim Simulieren verwendet wird. Unten kannst du Layouts hinzufügen und bearbeiten.",
+        add_layout: "Layout hinzufügen",
+        layout_line: "Linie",
+        layout_matrix: "Matrix",
+        layout_ring: "Ring",
+        untitled_file: "Unbenannt {{number}}",
+        gpio_pin: "GPIO-Pin",
+        pixels: "Pixel",
+        color_order: "Farbreihenfolge",
+        rename: "Umbenennen",
+        rename_file: "Datei umbenennen",
+        export_file: "Exportieren",
+        builtin_variable_warning:
+          "{{name}} wird automatisch gesetzt; Zuweisungen werden ignoriert.",
         upload_choose_connection: "Verbindung wählen",
         upload_via_websocket: "WLAN (WebSocket)",
         upload_via_serial: "USB-Serial",
@@ -484,6 +560,37 @@ i18n.use(initReactI18next).init({
         variable_value: "Valor",
         close_simulator: "Cerrar simulador",
         close: "Cerrar",
+        programming: "Programación",
+        systemArchitecture: "Arquitectura del sistema",
+        purple: "Morado",
+        download_desktop_app: "Descargar la app de escritorio",
+        drop_json_to_import: "Suelta un archivo JSON para importarlo",
+        file_name: "Nombre del archivo",
+        example_created: "Creado: {{date}}",
+        physical_led_strip: "Tira LED real",
+        file_deleted: '"{{name}}" eliminado',
+        undo: "Deshacer",
+        physical_led_strip_hint:
+          "Estos ajustes se guardan en el dispositivo conectado. Al aplicarlos, la tira LED se reinicia y se apaga; los valores de tu programa solo se usan hasta que el dispositivo esté configurado.",
+        color_order_hint:
+          "El orden de color solo afecta a los LEDs reales. La mayoría de las tiras WS2812/NeoPixel usan GRB.",
+        match_simulator_layout: "Usar el diseño activo del simulador",
+        simulator_layouts: "Diseños del simulador",
+        simulator_layouts_hint:
+          "Elige qué diseño usar al simular. Abajo puedes añadir y editar diseños.",
+        add_layout: "Añadir diseño",
+        layout_line: "Línea",
+        layout_matrix: "Matriz",
+        layout_ring: "Anillo",
+        untitled_file: "Sin título {{number}}",
+        gpio_pin: "Pin GPIO",
+        pixels: "Píxeles",
+        color_order: "Orden de color",
+        rename: "Renombrar",
+        rename_file: "Renombrar archivo",
+        export_file: "Exportar",
+        builtin_variable_warning:
+          "{{name}} se establece automáticamente; las asignaciones se ignoran.",
         upload_choose_connection: "Elige una conexión",
         upload_via_websocket: "Wi-Fi (WebSocket)",
         upload_via_serial: "USB serie",
@@ -669,6 +776,34 @@ i18n.use(initReactI18next).init({
         variable_value: "值",
         close_simulator: "关闭模拟器",
         close: "关闭",
+        programming: "编程",
+        systemArchitecture: "系统架构",
+        purple: "紫色",
+        download_desktop_app: "下载桌面应用",
+        drop_json_to_import: "拖放 JSON 文件以导入",
+        file_name: "文件名",
+        example_created: "创建于：{{date}}",
+        physical_led_strip: "实体 LED 灯带",
+        file_deleted: "已删除“{{name}}”",
+        undo: "撤销",
+        physical_led_strip_hint:
+          "这些设置保存在已连接的设备上。应用后 LED 灯带会重新启动并清空；在设备完成配置之前，只使用你程序中的数值。",
+        color_order_hint: "颜色顺序只影响实体 LED。大多数 WS2812/NeoPixel 灯带使用 GRB。",
+        match_simulator_layout: "使用当前模拟器布局",
+        simulator_layouts: "模拟器布局",
+        simulator_layouts_hint: "选择模拟时使用的布局。你可以在下方添加和编辑布局。",
+        add_layout: "添加布局",
+        layout_line: "直线",
+        layout_matrix: "矩阵",
+        layout_ring: "环形",
+        untitled_file: "未命名 {{number}}",
+        gpio_pin: "GPIO 引脚",
+        pixels: "像素",
+        color_order: "颜色顺序",
+        rename: "重命名",
+        rename_file: "重命名文件",
+        export_file: "导出",
+        builtin_variable_warning: "{{name}} 会自动设置；赋值将被忽略。",
         upload_choose_connection: "选择连接方式",
         upload_via_websocket: "Wi-Fi（WebSocket）",
         upload_via_serial: "USB 串口",
@@ -758,7 +893,7 @@ i18n.use(initReactI18next).init({
       },
     },
   },
-  lng: savedLanguage ?? "de",
+  lng: savedLanguage ?? detectBrowserLanguage(),
   fallbackLng: "en",
   interpolation: {
     escapeValue: false, // react already safes from xss => https://www.i18next.com/translation-function/interpolation#unescape

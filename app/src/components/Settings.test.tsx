@@ -95,7 +95,7 @@ describe("Settings strip configuration", () => {
     render(<Settings />);
 
     fireEvent.click(screen.getByRole("tab", { name: "device" }));
-    fireEvent.change(screen.getByLabelText("GPIO pin"), {
+    fireEvent.change(screen.getByLabelText("gpio_pin"), {
       target: { value: "5" },
     });
     fireEvent.click(screen.getByRole("button", { name: "apply_to_device" }));
@@ -114,7 +114,7 @@ describe("Settings strip configuration", () => {
 
     render(<Settings />);
     fireEvent.click(screen.getByRole("tab", { name: "device" }));
-    fireEvent.change(screen.getByLabelText("GPIO pin"), {
+    fireEvent.change(screen.getByLabelText("gpio_pin"), {
       target: { value: "5" },
     });
     fireEvent.click(

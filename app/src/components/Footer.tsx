@@ -31,7 +31,7 @@ const Footer: React.FC = () => {
           target="_blank"
           sx={{ mr: 2 }}
         >
-          Download desktop app
+          {t("download_desktop_app")}
         </Link>
       )}
       <Tooltip title={t("tooltip_open_simulator_preview")}>

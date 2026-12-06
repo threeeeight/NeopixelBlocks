@@ -10,7 +10,7 @@ interface ExamplesChooserProps {
 }
 
 const ExamplesChooser: React.FC<ExamplesChooserProps> = ({ onLoaded }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const examples = useAppStore((state) => state.examples);
 
   if (!examples || examples.length === 0) {
@@ -27,7 +27,9 @@ const ExamplesChooser: React.FC<ExamplesChooserProps> = ({ onLoaded }) => {
           <ListItem key={example.id} sx={{ display: "flex", justifyContent: "space-between" }}>
             <ListItemText
               primary={example.name}
-              secondary={`Created: ${new Date(example.createdAt).toLocaleDateString()}`}
+              secondary={t("example_created", {
+                date: new Date(example.createdAt).toLocaleDateString(i18n.language),
+              })}
             />
             <Button
               variant="outlined"

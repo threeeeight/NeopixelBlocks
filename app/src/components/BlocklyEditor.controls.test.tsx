@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => {
     createFile: vi.fn(),
     getFile: vi.fn(),
     deleteFile: vi.fn(),
+    restoreFile: vi.fn(),
     queueSend: vi.fn().mockResolvedValue(undefined),
     connectDevice: vi.fn().mockResolvedValue(undefined),
     ensureDeviceConnection: vi.fn().mockResolvedValue(false),
@@ -130,7 +131,19 @@ vi.mock("../utils/download", () => ({
 vi.mock("blockly/blocks", () => ({}));
 vi.mock("./blockly/toolbox", () => ({ default: "" }));
 vi.mock("./EditorTabBar", () => ({ default: () => null }));
-vi.mock("./FileBrowserDialog", () => ({ default: () => null }));
+// Minimal stand-in that lets tests trigger a delete like the real dialog does.
+vi.mock("./FileBrowserDialog", () => ({
+  default: (props: {
+    onDeleteFile: (fileId: string, event: { stopPropagation: () => void }) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => props.onDeleteFile("file-del", { stopPropagation: () => {} })}
+    >
+      delete-file-del
+    </button>
+  ),
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -464,6 +477,37 @@ describe("BlocklyEditor controls", () => {
     render(<BlocklyEditor />);
 
     expect(mocks.store.resetSimulator).toHaveBeenCalled();
+  });
+
+  it("deletes a file right away and can undo it, reopening its tab", async () => {
+    const file = { id: "file-del", name: "Rainbow", content: null, createdAt: 1, updatedAt: 1 };
+    mocks.store.getFile.mockReturnValue(file);
+    mocks.store.tabs = [{ id: "tab-del", fileId: "file-del" }] as never[];
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "delete-file-del" }));
+
+    expect(mocks.store.deleteFile).toHaveBeenCalledWith("file-del");
+    expect(await screen.findByText("file_deleted")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "undo" }));
+
+    expect(mocks.store.restoreFile).toHaveBeenCalledWith(file);
+    expect(mocks.store.openTab).toHaveBeenCalledWith("file-del");
+    mocks.store.tabs = [];
+  });
+
+  it("does not reopen a tab on undo when the file was not open", async () => {
+    const file = { id: "file-del", name: "Rainbow", content: null, createdAt: 1, updatedAt: 1 };
+    mocks.store.getFile.mockReturnValue(file);
+    mocks.store.tabs = [];
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "delete-file-del" }));
+    fireEvent.click(await screen.findByRole("button", { name: "undo" }));
+
+    expect(mocks.store.restoreFile).toHaveBeenCalledWith(file);
+    expect(mocks.store.openTab).not.toHaveBeenCalledWith("file-del");
   });
 
   it("resets the viewport to the top-left when loading a file", () => {

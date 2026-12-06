@@ -44,9 +44,9 @@ import UploadDialog from "./UploadDialog";
 import DialogTitleWithClose from "./utils/DialogTitleWithClose";
 
 const LAYOUT_LABELS: Record<SimulatorLayout, string> = {
-  line: "Line",
-  matrix: "Matrix",
-  ring: "Ring",
+  line: "layout_line",
+  matrix: "layout_matrix",
+  ring: "layout_ring",
 };
 
 const Settings: React.FC = () => {
@@ -403,16 +403,14 @@ const Settings: React.FC = () => {
         {tabValue === 2 && (
           <>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-              Physical LED strip
+              {t("physical_led_strip")}
             </Typography>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2 }}>
-              These settings are saved on the connected device. Applying them reinitializes and
-              clears the LED strip; sketch values are used only until the device has been
-              configured.
+              {t("physical_led_strip_hint")}
             </Typography>
             <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 1 }}>
               <TextField
-                label="GPIO pin"
+                label={t("gpio_pin")}
                 type="number"
                 size="small"
                 value={stripConfig.pin}
@@ -423,7 +421,7 @@ const Settings: React.FC = () => {
                 sx={{ width: 110 }}
               />
               <TextField
-                label="Pixels"
+                label={t("pixels")}
                 type="number"
                 size="small"
                 value={stripConfig.pixelCount}
@@ -437,10 +435,10 @@ const Settings: React.FC = () => {
                 sx={{ width: 100 }}
               />
               <FormControl size="small" sx={{ minWidth: 120 }}>
-                <InputLabel id="color-order-label">Color order</InputLabel>
+                <InputLabel id="color-order-label">{t("color_order")}</InputLabel>
                 <Select
                   labelId="color-order-label"
-                  label="Color order"
+                  label={t("color_order")}
                   value={stripConfig.colorOrder}
                   onChange={(e) =>
                     setStripConfig((config) => ({
@@ -458,7 +456,7 @@ const Settings: React.FC = () => {
               </FormControl>
             </Box>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-              Color order only affects physical LEDs. Most WS2812/NeoPixel strips use GRB.
+              {t("color_order_hint")}
             </Typography>
             <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 2 }}>
               <DeviceActionButton
@@ -494,7 +492,7 @@ const Settings: React.FC = () => {
                 onClick={syncActiveSimulatorLayoutToDevice}
                 disabled={deviceStripConfig.pixelCount > 512}
               >
-                Match active simulator layout
+                {t("match_simulator_layout")}
               </Button>
             </Box>
             {deviceStripConfig.pixelCount > 512 && (
@@ -513,10 +511,10 @@ const Settings: React.FC = () => {
         {tabValue === 3 && (
           <>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-              Simulator layouts
+              {t("simulator_layouts")}
             </Typography>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-              Choose which layout to use when simulating. You can add and edit layouts below.
+              {t("simulator_layouts_hint")}
             </Typography>
             <List dense sx={{ bgcolor: "action.hover", borderRadius: 1, mb: 2 }}>
               {simulatorLayouts.map((layout) => (
@@ -573,7 +571,7 @@ const Settings: React.FC = () => {
                           >
                             {(Object.keys(LAYOUT_LABELS) as SimulatorLayout[]).map((type) => (
                               <MenuItem key={type} value={type}>
-                                {LAYOUT_LABELS[type]}
+                                {t(LAYOUT_LABELS[type])}
                               </MenuItem>
                             ))}
                           </Select>
@@ -600,7 +598,7 @@ const Settings: React.FC = () => {
               ))}
             </List>
             <Button size="small" startIcon={<Add />} onClick={handleAddLayout} variant="outlined">
-              Add layout
+              {t("add_layout")}
             </Button>
           </>
         )}

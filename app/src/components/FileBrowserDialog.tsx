@@ -35,11 +35,11 @@ const FileBrowserDialog = ({
   onOpenFile,
   onDeleteFile,
 }: FileBrowserDialogProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Open File</DialogTitle>
+      <DialogTitle>{t("open_file")}</DialogTitle>
       <DialogContent>
         <List>
           {files.map((file) => (
@@ -55,7 +55,7 @@ const FileBrowserDialog = ({
               <ListItemButton onClick={() => onOpenFile(file.id)}>
                 <ListItemText
                   primary={file.name}
-                  secondary={new Date(file.updatedAt).toLocaleString()}
+                  secondary={new Date(file.updatedAt).toLocaleString(i18n.language)}
                 />
               </ListItemButton>
             </ListItem>

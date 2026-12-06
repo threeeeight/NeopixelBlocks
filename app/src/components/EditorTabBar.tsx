@@ -152,7 +152,7 @@ const EditorTabBar = ({
       </Box>
 
       <Menu open={!!tabMenu} onClose={handleCloseMenu} anchorEl={tabMenu?.anchorEl}>
-        <MenuItem onClick={handleRenameClick}>Rename</MenuItem>
+        <MenuItem onClick={handleRenameClick}>{t("rename")}</MenuItem>
         <MenuItem
           onClick={() => {
             if (tabMenu) {
@@ -161,7 +161,7 @@ const EditorTabBar = ({
             }
           }}
         >
-          Export
+          {t("export_file")}
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -171,17 +171,17 @@ const EditorTabBar = ({
             }
           }}
         >
-          Close
+          {t("close")}
         </MenuItem>
       </Menu>
 
       <Dialog open={!!renameDialog} onClose={handleRenameCancel}>
-        <DialogTitle>Rename File</DialogTitle>
+        <DialogTitle>{t("rename_file")}</DialogTitle>
         <DialogContent>
           <TextField
             autoFocus
             margin="dense"
-            label="File Name"
+            label={t("file_name")}
             type="text"
             fullWidth
             value={newName}
@@ -194,9 +194,9 @@ const EditorTabBar = ({
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleRenameCancel}>Cancel</Button>
+          <Button onClick={handleRenameCancel}>{t("cancel")}</Button>
           <Button onClick={handleRenameSubmit} variant="contained">
-            Rename
+            {t("rename")}
           </Button>
         </DialogActions>
       </Dialog>

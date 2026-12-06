@@ -186,6 +186,8 @@ export type AppState = {
   // File management
   createFile: (name: string, initialContent?: any) => string; // Returns file ID
   deleteFile: (fileId: string) => void;
+  /** Puts a deleted file back (undo); no-op if a file with that id exists. */
+  restoreFile: (file: File) => void;
   updateFile: (fileId: string, content: any) => void;
   renameFile: (fileId: string, newName: string) => void;
   getFile: (fileId: string) => File | undefined;
@@ -618,6 +620,11 @@ const useAppStore = create<AppState>()(
             tabs: newTabs,
             activeTabId: newActiveTabId,
           });
+        },
+
+        restoreFile: (file) => {
+          if (get().files.some((f) => f.id === file.id)) return;
+          set({ files: [...get().files, file] });
         },
 
         updateFile: (fileId, content) => {

@@ -15,11 +15,21 @@ import {
   UploadFile,
 } from "@mui/icons-material";
 
-import { Box, Button, Chip, IconButton, Tooltip, Typography, useMediaQuery } from "@mui/material";
+import {
+  Box,
+  Button,
+  Chip,
+  IconButton,
+  Snackbar,
+  Tooltip,
+  Typography,
+  useMediaQuery,
+} from "@mui/material";
+import i18next from "i18next";
 import { useTranslation } from "react-i18next";
 import { createDeviceHost, createSimulatorHost, runGeneratedProgram } from "../runProgram";
 import { requestWebSerialPort } from "../serialUpload";
-import useAppStore from "../stores/app";
+import useAppStore, { type File as AppFile } from "../stores/app";
 import {
   type ConnectionChoice,
   type ConnectionMode,
@@ -45,7 +55,7 @@ const updateBuiltInPixelVariableAssignments = (workspace: Blockly.WorkspaceSvg) 
       ? PIXEL_COUNT_VARIABLES.includes(variable.getName() as (typeof PIXEL_COUNT_VARIABLES)[number])
       : false;
     block.setWarningText(
-      isBuiltIn ? `${variable?.getName()} is set automatically; assignments are ignored.` : null,
+      isBuiltIn ? i18next.t("builtin_variable_warning", { name: variable?.getName() }) : null,
     );
   });
 };
@@ -236,6 +246,10 @@ const BlocklyEditor = () => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [isWorkspaceEmpty, setIsWorkspaceEmpty] = useState(false);
   const [isFlyoutOpen, setIsFlyoutOpen] = useState(false);
+  const [deletedFile, setDeletedFile] = useState<{
+    file: AppFile;
+    wasOpen: boolean;
+  } | null>(null);
   const [arduinoExport, setArduinoExport] = useState<{ code: string; filename: string } | null>(
     null,
   );
@@ -254,6 +268,7 @@ const BlocklyEditor = () => {
   const createFile = useAppStore((state) => state.createFile);
   const getFile = useAppStore((state) => state.getFile);
   const deleteFile = useAppStore((state) => state.deleteFile);
+  const restoreFile = useAppStore((state) => state.restoreFile);
   const queueSend = useAppStore((state) => state.queueSend);
   const connectDevice = useAppStore((state) => state.connectDevice);
   const ensureDeviceConnection = useAppStore((state) => state.ensureDeviceConnection);
@@ -579,7 +594,7 @@ const BlocklyEditor = () => {
   };
 
   const handleNewFile = () => {
-    const fileId = createFile(`Untitled ${files.length + 1}`);
+    const fileId = createFile(t("untitled_file", { number: files.length + 1 }));
     openTab(fileId);
   };
 
@@ -590,9 +605,19 @@ const BlocklyEditor = () => {
 
   const handleDeleteFile = (fileId: string, event: React.MouseEvent) => {
     event.stopPropagation();
-    if (confirm("Are you sure you want to delete this file?")) {
-      deleteFile(fileId);
-    }
+    // Delete right away and offer undo instead of asking first.
+    const file = getFile(fileId);
+    if (!file) return;
+    const wasOpen = tabs.some((tab) => tab.fileId === fileId);
+    deleteFile(fileId);
+    setDeletedFile({ file, wasOpen });
+  };
+
+  const undoDelete = () => {
+    if (!deletedFile) return;
+    restoreFile(deletedFile.file);
+    if (deletedFile.wasOpen) openTab(deletedFile.file.id);
+    setDeletedFile(null);
   };
 
   const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
@@ -688,7 +713,7 @@ const BlocklyEditor = () => {
             pointerEvents: "none", // allow drop
           }}
         >
-          Drop JSON file to import
+          {t("drop_json_to_import")}
         </Box>
       )}
       <Box display="flex" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
@@ -814,6 +839,19 @@ const BlocklyEditor = () => {
         />
       </Box>
 
+      <Snackbar
+        open={deletedFile !== null}
+        autoHideDuration={8000}
+        onClose={(_, reason) => {
+          if (reason !== "clickaway") setDeletedFile(null);
+        }}
+        message={deletedFile ? t("file_deleted", { name: deletedFile.file.name }) : ""}
+        action={
+          <Button color="inherit" size="small" onClick={undoDelete}>
+            {t("undo")}
+          </Button>
+        }
+      />
       <FileBrowserDialog
         open={showFileDialog}
         files={files}
@@ -864,7 +902,7 @@ const BlocklyEditor = () => {
           }}
         >
           <Box ref={blocklyDiv} height="100%" />
-          {isWorkspaceEmpty && !isFlyoutOpen && (
+          {isWorkspaceEmpty && !isFlyoutOpen && !isDragOver && (
             <Box
               sx={{
                 position: "absolute",
