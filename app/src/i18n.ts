@@ -128,6 +128,8 @@ i18n.use(initReactI18next).init({
         physical_led_strip: "Physical LED strip",
         file_deleted: '"{{name}}" deleted',
         undo: "Undo",
+        upload_success: "Program uploaded to device",
+        upload_failed: "Upload failed: {{error}}",
         physical_led_strip_hint:
           "These settings are saved on the connected device. Applying them restarts and clears the LED strip; the values from your program are only used until the device has been configured.",
         color_order_hint:
@@ -360,6 +362,8 @@ i18n.use(initReactI18next).init({
         physical_led_strip: "Echter LED-Streifen",
         file_deleted: "„{{name}}“ gelöscht",
         undo: "Rückgängig",
+        upload_success: "Programm auf das Gerät hochgeladen",
+        upload_failed: "Hochladen fehlgeschlagen: {{error}}",
         physical_led_strip_hint:
           "Diese Einstellungen werden auf dem verbundenen Gerät gespeichert. Beim Übernehmen wird der LED-Streifen neu gestartet und gelöscht; die Werte aus deinem Programm gelten nur, bis das Gerät eingerichtet ist.",
         color_order_hint:
@@ -598,6 +602,8 @@ i18n.use(initReactI18next).init({
         physical_led_strip: "Tira LED real",
         file_deleted: '"{{name}}" eliminado',
         undo: "Deshacer",
+        upload_success: "Programa subido al dispositivo",
+        upload_failed: "Error al subir: {{error}}",
         physical_led_strip_hint:
           "Estos ajustes se guardan en el dispositivo conectado. Al aplicarlos, la tira LED se reinicia y se apaga; los valores de tu programa solo se usan hasta que el dispositivo esté configurado.",
         color_order_hint:
@@ -828,6 +834,8 @@ i18n.use(initReactI18next).init({
         physical_led_strip: "实体 LED 灯带",
         file_deleted: "已删除“{{name}}”",
         undo: "撤销",
+        upload_success: "程序已上传到设备",
+        upload_failed: "上传失败：{{error}}",
         physical_led_strip_hint:
           "这些设置保存在已连接的设备上。应用后 LED 灯带会重新启动并清空；在设备完成配置之前，只使用你程序中的数值。",
         color_order_hint: "颜色顺序只影响实体 LED。大多数 WS2812/NeoPixel 灯带使用 GRB。",

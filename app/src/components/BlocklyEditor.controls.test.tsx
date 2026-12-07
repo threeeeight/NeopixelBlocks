@@ -244,6 +244,16 @@ describe("BlocklyEditor controls", () => {
     expect(screen.getByRole("button", { name: "tooltip_run" })).toBeTruthy();
   });
 
+  it("shows an error toast when the upload fails", async () => {
+    mocks.workspaceToDeviceCode.mockReturnValue("x");
+    mocks.store.queueSend.mockRejectedValueOnce(new Error("boom"));
+
+    render(<BlocklyEditor />);
+    fireEvent.click(screen.getByRole("button", { name: "tooltip_upload" }));
+
+    expect(await screen.findByText("upload_failed")).toBeTruthy();
+  });
+
   it("uploads generated code over the remembered connection", async () => {
     mocks.workspaceToDeviceCode.mockReturnValue("setPixelColor(0, 255, 0, 0);");
 
@@ -260,6 +270,7 @@ describe("BlocklyEditor controls", () => {
     expect(screen.queryByText("upload_choose_connection")).toBeNull();
     expect(mocks.store.connectDevice).not.toHaveBeenCalled();
     expect(mocks.workspaceToDeviceCode).toHaveBeenCalledWith(mocks.workspace, 64);
+    expect(await screen.findByText("upload_success")).toBeTruthy();
   });
 
   it("exposes Wi-Fi and USB serial from the Run chevron when both are available", () => {

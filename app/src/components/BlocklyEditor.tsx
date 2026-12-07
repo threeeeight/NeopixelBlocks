@@ -16,6 +16,7 @@ import {
 } from "@mui/icons-material";
 
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -242,6 +243,10 @@ const BlocklyEditor = () => {
   >(undefined);
   const [isConnecting, setIsConnecting] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [uploadToast, setUploadToast] = useState<{
+    severity: "success" | "error";
+    message: string;
+  } | null>(null);
   const shouldStopRef = useRef(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isWorkspaceEmpty, setIsWorkspaceEmpty] = useState(false);
@@ -416,7 +421,18 @@ const BlocklyEditor = () => {
 
   const uploadCode = async () => {
     const code = workspaceToDeviceCode(workspace.current!, deviceStripConfig.pixelCount);
-    await queueSend({ cmd: "saveJS", code, id: 1 });
+    try {
+      await queueSend({ cmd: "saveJS", code, id: 1 });
+      setUploadToast({ severity: "success", message: t("upload_success") });
+    } catch (error: unknown) {
+      console.error("Upload error:", error);
+      setUploadToast({
+        severity: "error",
+        message: t("upload_failed", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      });
+    }
   };
 
   const startDeviceAction = async (action: "run" | "upload") => {
@@ -852,6 +868,25 @@ const BlocklyEditor = () => {
           </Button>
         }
       />
+      <Snackbar
+        open={uploadToast !== null}
+        autoHideDuration={uploadToast?.severity === "error" ? 8000 : 3000}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+        onClose={(_, reason) => {
+          if (reason !== "clickaway") setUploadToast(null);
+        }}
+      >
+        {uploadToast ? (
+          <Alert
+            severity={uploadToast.severity}
+            variant="filled"
+            onClose={() => setUploadToast(null)}
+            sx={{ width: "100%" }}
+          >
+            {uploadToast.message}
+          </Alert>
+        ) : undefined}
+      </Snackbar>
       <FileBrowserDialog
         open={showFileDialog}
         files={files}
