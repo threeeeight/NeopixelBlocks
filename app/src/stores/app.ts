@@ -13,7 +13,6 @@ import {
 import { servedFromDeviceHost } from "../utils/deviceHost";
 import { validateWifiCredentials } from "../utils/wifiCredentials";
 import WSQueue from "../WSQueue";
-import chase from "./examples/chase.json";
 import { STARTER_PROGRAM } from "./examples/starter";
 import type { FileExport } from "./fileExport";
 
@@ -128,10 +127,11 @@ export type AppState = {
   showPreview: boolean;
   showSchool: boolean;
   showEspInstall: boolean;
+  /** Example gallery shown over the editor; opens on every app start. */
+  showLanding: boolean;
   isExecuting: boolean;
   isRunning: boolean;
   files: File[];
-  examples: File[];
   tabs: Tab[];
   activeTabId: string | null;
   connectionStatus: "connected" | "disconnected" | "checking" | "unknown";
@@ -170,6 +170,7 @@ export type AppState = {
   toggleShowSettings: () => void;
   toggleShowSchool: () => void;
   setShowEspInstall: (show: boolean) => void;
+  setShowLanding: (show: boolean) => void;
   setIsExecuting: (executing: boolean) => void;
   toggleIsExecuting: () => void;
 
@@ -205,9 +206,6 @@ export type AppState = {
   getFile: (fileId: string) => File | undefined;
   exportFile: (fileId: string) => FileExport | null;
 
-  loadExample: (exampleId: string) => string; // returns new file ID
-  getExample: (exampleId: string) => File | undefined;
-
   // Tab management
   openTab: (fileId: string) => void; // Opens file in new tab or focuses existing
   closeTab: (tabId: string) => void;
@@ -230,6 +228,7 @@ const useAppStore = create<AppState>()(
         showPreview: false,
         showSchool: false,
         showEspInstall: false,
+        showLanding: true,
         isExecuting: false,
         isRunning: false,
         files: [
@@ -239,12 +238,6 @@ const useAppStore = create<AppState>()(
             content: structuredClone(STARTER_PROGRAM),
             createdAt: Date.now(),
             updatedAt: Date.now(),
-          },
-        ],
-        examples: [
-          {
-            ...chase,
-            id: uuidv4(),
           },
         ],
         tabs: [],
@@ -400,6 +393,7 @@ const useAppStore = create<AppState>()(
         toggleShowSettings: () => set({ showSettings: !get().showSettings }),
         toggleShowSchool: () => set({ showSchool: !get().showSchool }),
         setShowEspInstall: (show) => set({ showEspInstall: show }),
+        setShowLanding: (show) => set({ showLanding: show }),
         setIsExecuting: (executing) => set({ isExecuting: executing }),
         toggleIsExecuting: () => set({ isExecuting: !get().isExecuting }),
 
@@ -715,25 +709,6 @@ const useAppStore = create<AppState>()(
           const file = files.find((f) => f.id === tab.fileId);
           return file ?? null;
         },
-        loadExample: (exampleId: string) => {
-          const example = get().examples.find((e) => e.id === exampleId);
-          if (!example) return "";
-
-          const clonedContent = structuredClone(example.content);
-
-          // Create the file with content already set
-          const newFileId = get().createFile(example.name, clonedContent);
-
-          // Open the new tab
-          get().openTab(newFileId);
-
-          return newFileId;
-        },
-
-        getExample: (exampleId: string) => {
-          return get().examples.find((e) => e.id === exampleId);
-        },
-
         // Tab management methods
         openTab: (fileId) => {
           const { tabs, files } = get();
@@ -853,9 +828,17 @@ const useAppStore = create<AppState>()(
       }),
       {
         name: "app-storage",
-        version: 9,
+        version: 10,
+        // The landing screen opens on every start, whatever was saved.
+        merge: (persisted, current) => ({
+          ...current,
+          ...(persisted as Partial<AppState>),
+          showLanding: true,
+        }),
         migrate: (persistedState: any, version: number) => {
           const s = persistedState as any;
+          // v9 -> v10: examples live in code (stores/examples), no longer in saved state
+          if (version < 10) delete s.examples;
           if (version < 9) {
             if (s.connectionType == null) s.connectionType = "websocket";
             if (s.serialPort === undefined) s.serialPort = null;

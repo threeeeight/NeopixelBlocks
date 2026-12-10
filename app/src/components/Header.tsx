@@ -1,38 +1,35 @@
-// Header.tsx
-
 import { Settings } from "@mui/icons-material";
-import { IconButton } from "@mui/material";
-import AppBar from "@mui/material/AppBar";
-import Box from "@mui/material/Box";
-import Toolbar from "@mui/material/Toolbar";
-import Typography from "@mui/material/Typography";
+import { AppBar, Box, IconButton, Toolbar, Tooltip, Typography } from "@mui/material";
 import type * as React from "react";
+import { useTranslation } from "react-i18next";
 import useAppStore from "../stores/app";
 
+/** App bar of the landing screen; the editor has its own toolbar with the same settings button. */
 const Header: React.FC = () => {
-  const showSettings = useAppStore((state) => state.showSettings);
-  const toggleShowSettings = useAppStore((state) => state.toggleShowSettings);
+  const { t } = useTranslation();
+  const setShowSettings = useAppStore((state) => state.setShowSettings);
+
   return (
-    <AppBar position="static" color="primary" elevation={1}>
-      <Toolbar>
-        <Box sx={{ flexGrow: 1, display: "flex", alignItems: "center" }}>
-          <Typography
-            variant="h6"
-            component="div"
-            sx={{
-              fontWeight: 600,
-              letterSpacing: 0.6,
-            }}
+    <AppBar
+      position="static"
+      color="inherit"
+      elevation={0}
+      sx={{ borderBottom: 1, borderColor: "divider" }}
+    >
+      <Toolbar variant="dense">
+        <Typography variant="h6" component="div" sx={{ fontWeight: 600 }}>
+          Neopixel Blocks
+        </Typography>
+        <Box flex={1} />
+        <Tooltip title={t("tooltip_settings")}>
+          <IconButton
+            edge="end"
+            aria-label={t("tooltip_settings")}
+            onClick={() => setShowSettings(true)}
           >
-            Neopixel Blocks
-          </Typography>
-        </Box>
-        <Box flex={1}></Box>
-        <Box>
-          <IconButton onClick={toggleShowSettings} color={showSettings ? "primary" : "inherit"}>
             <Settings />
           </IconButton>
-        </Box>
+        </Tooltip>
       </Toolbar>
     </AppBar>
   );

@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import chase from "../../stores/examples/chase.json";
+import { EXAMPLES } from "../../stores/examples";
 import { STARTER_PROGRAM } from "../../stores/examples/starter";
 import {
   forProgram,
@@ -134,7 +134,6 @@ const ALL_TOOLBOX_BLOCKS = {
 
 const PROGRAMS: Record<string, object> = {
   starter: STARTER_PROGRAM,
-  chase: chase.content,
   allToolboxBlocks: ALL_TOOLBOX_BLOCKS,
   sequence: sequenceProgram().workspace,
   repeat: repeatProgram(3).workspace,
@@ -142,6 +141,7 @@ const PROGRAMS: Record<string, object> = {
   ifEven: ifElseProgram("even").workspace,
   ifLess: ifElseProgram("lessThan5").workspace,
   while: whileProgram(3).workspace,
+  ...Object.fromEntries(EXAMPLES.map((e) => [`example_${e.id}`, e.content])),
 };
 
 function deviceCode(state: object, pixelCount = 10): string {
@@ -238,6 +238,24 @@ describe.skipIf(!hasLibrary)("device code runs in TinyJS", () => {
       "show()",
       "setPixelColor(2,170,0,255)",
       "show()",
+    ]);
+  });
+
+  it("example police: red half and blue half, then swapped", () => {
+    const result = runInTinyJs("police-calls", deviceCode(PROGRAMS.example_police, 4));
+    expect(result.calls.slice(0, 12)).toEqual([
+      "setPixelColor(0,255,0,0)",
+      "setPixelColor(1,255,0,0)",
+      "setPixelColor(2,0,0,255)",
+      "setPixelColor(3,0,0,255)",
+      "show()",
+      "delay(300)",
+      "setPixelColor(0,0,0,255)",
+      "setPixelColor(1,0,0,255)",
+      "setPixelColor(2,255,0,0)",
+      "setPixelColor(3,255,0,0)",
+      "show()",
+      "delay(300)",
     ]);
   });
 

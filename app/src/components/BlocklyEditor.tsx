@@ -349,6 +349,8 @@ const BlocklyEditor = () => {
     }
 
     return () => {
+      // Editor unmounts when the landing screen opens: stop a running simulation.
+      shouldStopRef.current = true;
       if (workspace.current) {
         workspace.current.dispose();
         workspace.current = null;

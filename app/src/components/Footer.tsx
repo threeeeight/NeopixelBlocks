@@ -1,4 +1,4 @@
-import { Preview as PreviewIcon, School } from "@mui/icons-material";
+import { Apps, Preview as PreviewIcon, School } from "@mui/icons-material";
 import { IconButton, Link, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import Box from "@mui/material/Box";
 import type * as React from "react";
@@ -14,6 +14,8 @@ const Footer: React.FC = () => {
   const setShowPreview = useAppStore((state) => state.setShowPreview);
   const showPreview = useAppStore((state) => state.showPreview);
   const setShowEspInstall = useAppStore((state) => state.setShowEspInstall);
+  const setShowLanding = useAppStore((state) => state.setShowLanding);
+  const showLanding = useAppStore((state) => state.showLanding);
   const isMobile = useMediaQuery("(max-width:600px)");
   const runningInTauri = isTauri();
   const platform = getPlatform();
@@ -46,15 +48,23 @@ const Footer: React.FC = () => {
           {t("download_desktop_app")}
         </Link>
       )}
-      <Tooltip title={t("tooltip_open_simulator_preview")}>
-        <IconButton
-          aria-label={t("tooltip_open_simulator_preview")}
-          color={showPreview ? "primary" : "default"}
-          onClick={() => setShowPreview(!showPreview)}
-        >
-          <PreviewIcon />
+      <Tooltip title={t("tooltip_examples")}>
+        <IconButton aria-label={t("tooltip_examples")} onClick={() => setShowLanding(true)}>
+          <Apps />
         </IconButton>
       </Tooltip>
+      {/* The simulator lives in the editor, which is not mounted on the landing screen. */}
+      {!showLanding && (
+        <Tooltip title={t("tooltip_open_simulator_preview")}>
+          <IconButton
+            aria-label={t("tooltip_open_simulator_preview")}
+            color={showPreview ? "primary" : "default"}
+            onClick={() => setShowPreview(!showPreview)}
+          >
+            <PreviewIcon />
+          </IconButton>
+        </Tooltip>
+      )}
       <IconButton onClick={() => toggleShowSchool()}>
         <School />
       </IconButton>

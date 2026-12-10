@@ -1,8 +1,8 @@
 import { Box, Button, List, ListItem, ListItemText, Typography } from "@mui/material";
 import type React from "react";
 import { useTranslation } from "react-i18next";
-import type { File } from "../stores/app";
 import useAppStore from "../stores/app";
+import { EXAMPLES } from "../stores/examples";
 
 interface ExamplesChooserProps {
   /** Called after an example was opened, e.g. to close the surrounding dialog. */
@@ -10,12 +10,7 @@ interface ExamplesChooserProps {
 }
 
 const ExamplesChooser: React.FC<ExamplesChooserProps> = ({ onLoaded }) => {
-  const { t, i18n } = useTranslation();
-  const examples = useAppStore((state) => state.examples);
-
-  if (!examples || examples.length === 0) {
-    return <Typography variant="body2">No examples available.</Typography>;
-  }
+  const { t } = useTranslation();
 
   return (
     <Box>
@@ -23,20 +18,15 @@ const ExamplesChooser: React.FC<ExamplesChooserProps> = ({ onLoaded }) => {
         {t("examples")}
       </Typography>
       <List>
-        {examples.map((example: File) => (
+        {EXAMPLES.map((example) => (
           <ListItem key={example.id} sx={{ display: "flex", justifyContent: "space-between" }}>
-            <ListItemText
-              primary={example.name}
-              secondary={t("example_created", {
-                date: new Date(example.createdAt).toLocaleDateString(i18n.language),
-              })}
-            />
+            <ListItemText primary={t(example.nameKey)} secondary={t(example.descriptionKey)} />
             <Button
               variant="outlined"
               size="small"
               onClick={() => {
                 useAppStore.getState().importFile({
-                  name: example.name,
+                  name: t(example.nameKey),
                   content: example.content,
                 });
                 onLoaded?.();
