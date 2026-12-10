@@ -732,7 +732,12 @@ const BlocklyEditor = () => {
           {t("drop_json_to_import")}
         </Box>
       )}
-      <Box display="flex" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
+      <Box
+        display="flex"
+        alignItems="center"
+        gap={1}
+        sx={{ minWidth: 0, px: isMobile ? 1 : 1.5, py: 1 }}
+      >
         <Box display="flex" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
           {!isRunning && (
             <Tooltip title={t("tooltip_simulate")}>
