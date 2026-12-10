@@ -4,6 +4,7 @@ import Box from "@mui/material/Box";
 import type * as React from "react";
 import { useTranslation } from "react-i18next";
 import useAppStore from "../stores/app";
+import { servedFromDeviceHost } from "../utils/deviceHost";
 import { getPlatform } from "../utils/getPlatform";
 import { isTauri } from "../utils/isTauri";
 
@@ -12,9 +13,11 @@ const Footer: React.FC = () => {
   const toggleShowSchool = useAppStore((state) => state.toggleShowSchool);
   const setShowPreview = useAppStore((state) => state.setShowPreview);
   const showPreview = useAppStore((state) => state.showPreview);
+  const setShowEspInstall = useAppStore((state) => state.setShowEspInstall);
   const isMobile = useMediaQuery("(max-width:600px)");
   const runningInTauri = isTauri();
   const platform = getPlatform();
+  const servedFromDevice = servedFromDeviceHost() !== null;
 
   return (
     <Box display="flex" alignItems="center" px={2} py={isMobile ? 0.5 : 2}>
@@ -25,6 +28,15 @@ const Footer: React.FC = () => {
         </Link>
       </Typography>
       <Box flex={1}></Box>
+      {!isMobile && !servedFromDevice && (
+        <Link
+          component="button"
+          onClick={() => setShowEspInstall(true)}
+          sx={{ mr: 2, font: "inherit" }}
+        >
+          {t("install_on_esp32")}
+        </Link>
+      )}
       {!runningInTauri && platform === "other" && !isMobile && (
         <Link
           href="https://github.com/thomasgeissl/NeopixelBlocks/releases/latest"

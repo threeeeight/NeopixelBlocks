@@ -127,6 +127,7 @@ export type AppState = {
   showSettings: boolean;
   showPreview: boolean;
   showSchool: boolean;
+  showEspInstall: boolean;
   isExecuting: boolean;
   isRunning: boolean;
   files: File[];
@@ -168,6 +169,7 @@ export type AppState = {
   syncActiveSimulatorLayoutToDevice: () => void;
   toggleShowSettings: () => void;
   toggleShowSchool: () => void;
+  setShowEspInstall: (show: boolean) => void;
   setIsExecuting: (executing: boolean) => void;
   toggleIsExecuting: () => void;
 
@@ -227,6 +229,7 @@ const useAppStore = create<AppState>()(
         showSettings: false,
         showPreview: false,
         showSchool: false,
+        showEspInstall: false,
         isExecuting: false,
         isRunning: false,
         files: [
@@ -396,6 +399,7 @@ const useAppStore = create<AppState>()(
         },
         toggleShowSettings: () => set({ showSettings: !get().showSettings }),
         toggleShowSchool: () => set({ showSchool: !get().showSchool }),
+        setShowEspInstall: (show) => set({ showEspInstall: show }),
         setIsExecuting: (executing) => set({ isExecuting: executing }),
         toggleIsExecuting: () => set({ isExecuting: !get().isExecuting }),
 
