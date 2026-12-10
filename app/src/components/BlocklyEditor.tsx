@@ -536,9 +536,18 @@ const BlocklyEditor = () => {
       const registerSync = (fn: () => Record<string, unknown>) => {
         syncFnRef = fn;
       };
+      // The program calls this before every block; updating the store each time would
+      // overflow React's update limit in tight loops (e.g. 64 set-pixel calls without a
+      // delay). So update the variable table at most once per frame, with the latest values.
+      let flushScheduled = false;
       const flushVars = () => {
-        // A stopped run (e.g. after switching files) must not refill the cleared table.
-        if (syncFnRef && !shouldStopRef.current) setSimulatorVariables(syncFnRef());
+        if (flushScheduled) return;
+        flushScheduled = true;
+        requestAnimationFrame(() => {
+          flushScheduled = false;
+          // A stopped run (e.g. after switching files) must not refill the cleared table.
+          if (syncFnRef && !shouldStopRef.current) setSimulatorVariables(syncFnRef());
+        });
       };
 
       const apis = createSimulatorHost(
