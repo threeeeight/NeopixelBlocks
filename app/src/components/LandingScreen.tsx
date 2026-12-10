@@ -1,18 +1,6 @@
-import { Add, Description, MenuBook, OpenInNew, School } from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  Card,
-  CardActionArea,
-  Chip,
-  Link,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  Paper,
-  Typography,
-} from "@mui/material";
+import { Add, Description, Edit, MenuBook, OpenInNew, School } from "@mui/icons-material";
+import { Box, Button, Card, CardActionArea, Chip, Link, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import type * as React from "react";
 import { useTranslation } from "react-i18next";
 import useAppStore from "../stores/app";
@@ -69,6 +57,70 @@ const ExampleCard = ({ example, onOpen }: { example: Example; onOpen: () => void
   );
 };
 
+/** Big clickable card for continuing a program or starting a new one. */
+const ProgramCard = ({
+  icon,
+  title,
+  subtitle,
+  onClick,
+  highlighted = false,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  onClick: () => void;
+  highlighted?: boolean;
+}) => (
+  <Card
+    variant="outlined"
+    sx={
+      highlighted
+        ? {
+            borderColor: "primary.main",
+            borderWidth: 2,
+            bgcolor: (theme) => alpha(theme.palette.primary.main, 0.06),
+          }
+        : undefined
+    }
+  >
+    <CardActionArea
+      onClick={onClick}
+      sx={{
+        height: "100%",
+        p: 2,
+        display: "flex",
+        alignItems: "center",
+        gap: 2,
+        justifyContent: "flex-start",
+      }}
+    >
+      <Box
+        sx={{
+          width: 48,
+          height: 48,
+          flexShrink: 0,
+          borderRadius: 2,
+          display: "grid",
+          placeItems: "center",
+          color: highlighted ? "primary.contrastText" : "primary.main",
+          bgcolor: (theme) =>
+            highlighted ? theme.palette.primary.main : alpha(theme.palette.primary.main, 0.1),
+        }}
+      >
+        {icon}
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600 }} noWrap>
+          {title}
+        </Typography>
+        <Typography variant="body2" color="textSecondary">
+          {subtitle}
+        </Typography>
+      </Box>
+    </CardActionArea>
+  </Card>
+);
+
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <Box component="section" sx={{ mb: 4 }}>
     <Typography variant="h6" component="h2" gutterBottom>
@@ -84,7 +136,9 @@ const LandingScreen: React.FC = () => {
   const files = useAppStore((state) => state.files);
   const servedFromDevice = servedFromDeviceHost() !== null;
   const showDesktopDownload = !isTauri() && getPlatform() === "other" && !servedFromDevice;
-  const recentFiles = [...files].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, RECENT_FILES);
+  const [lastFile, ...olderFiles] = [...files]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, RECENT_FILES);
 
   const close = () => useAppStore.getState().setShowLanding(false);
 
@@ -120,6 +174,42 @@ const LandingScreen: React.FC = () => {
           </Typography>
         </Box>
 
+        <Section title={t("landing_your_programs")}>
+          <Box
+            sx={{
+              display: "grid",
+              gap: 2,
+              gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+            }}
+          >
+            {lastFile && (
+              <ProgramCard
+                highlighted
+                icon={<Edit />}
+                title={t("landing_continue")}
+                subtitle={lastFile.name}
+                onClick={() => openFile(lastFile.id)}
+              />
+            )}
+            <ProgramCard
+              highlighted={!lastFile}
+              icon={<Add />}
+              title={t("landing_new_program")}
+              subtitle={t("landing_new_program_text")}
+              onClick={newProgram}
+            />
+            {olderFiles.map((file) => (
+              <ProgramCard
+                key={file.id}
+                icon={<Description />}
+                title={file.name}
+                subtitle={new Date(file.updatedAt).toLocaleString(i18n.language)}
+                onClick={() => openFile(file.id)}
+              />
+            ))}
+          </Box>
+        </Section>
+
         <Box
           sx={{
             display: "grid",
@@ -152,32 +242,6 @@ const LandingScreen: React.FC = () => {
           </Box>
 
           <Box>
-            <Section title={t("landing_your_programs")}>
-              <Paper variant="outlined">
-                <List dense disablePadding>
-                  {recentFiles.map((file) => (
-                    <ListItemButton key={file.id} onClick={() => openFile(file.id)}>
-                      <ListItemIcon sx={{ minWidth: 36 }}>
-                        <Description fontSize="small" />
-                      </ListItemIcon>
-                      <ListItemText
-                        primary={file.name}
-                        secondary={new Date(file.updatedAt).toLocaleString(i18n.language)}
-                      />
-                    </ListItemButton>
-                  ))}
-                </List>
-              </Paper>
-              <Box display="flex" gap={1} flexWrap="wrap" sx={{ mt: 1.5 }}>
-                <Button variant="contained" onClick={close}>
-                  {t("landing_continue")}
-                </Button>
-                <Button variant="outlined" startIcon={<Add />} onClick={newProgram}>
-                  {t("landing_new_program")}
-                </Button>
-              </Box>
-            </Section>
-
             <Section title={t("landing_learn_title")}>
               <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>
                 {t("landing_learn_text")}

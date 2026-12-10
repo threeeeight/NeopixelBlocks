@@ -57,9 +57,10 @@ describe("LandingScreen", () => {
     expect(mocks.store.setShowLanding).toHaveBeenCalledWith(false);
   });
 
-  it("continue editing only closes the landing screen", () => {
+  it("continue editing opens the most recently edited program", () => {
     render(<LandingScreen />);
-    fireEvent.click(screen.getByRole("button", { name: "landing_continue" }));
+    fireEvent.click(screen.getByText("landing_continue"));
+    expect(mocks.store.openTab).toHaveBeenCalledWith("main");
     expect(mocks.store.setShowLanding).toHaveBeenCalledWith(false);
     expect(mocks.store.importFile).not.toHaveBeenCalled();
     expect(mocks.store.createFile).not.toHaveBeenCalled();
@@ -72,18 +73,16 @@ describe("LandingScreen", () => {
     expect(mocks.store.setShowLanding).not.toHaveBeenCalled();
   });
 
-  it("lists recent programs, newest first, and opens one", () => {
+  it("shows older programs as cards and opens them", () => {
     render(<LandingScreen />);
-    const items = screen.getAllByRole("button", { name: /^(Main|Old)/ });
-    expect(items.map((item) => item.textContent?.startsWith("Main"))).toEqual([true, false]);
-    fireEvent.click(items[1]);
+    fireEvent.click(screen.getByText("Old"));
     expect(mocks.store.openTab).toHaveBeenCalledWith("old");
     expect(mocks.store.setShowLanding).toHaveBeenCalledWith(false);
   });
 
   it("new empty program creates and opens a file", () => {
     render(<LandingScreen />);
-    fireEvent.click(screen.getByRole("button", { name: "landing_new_program" }));
+    fireEvent.click(screen.getByText("landing_new_program"));
     expect(mocks.store.createFile).toHaveBeenCalled();
     expect(mocks.store.openTab).toHaveBeenCalledWith("new-file");
     expect(mocks.store.setShowLanding).toHaveBeenCalledWith(false);
