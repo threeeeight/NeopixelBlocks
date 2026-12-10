@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "install:safe": "NODE_OPTIONS=--max-old-space-size=4096 npm install",
-    "prepare": "cd .. && husky",
+    "prepare": "cd .. && husky || true",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:esp": "tsc -b && vite build --mode esp",
