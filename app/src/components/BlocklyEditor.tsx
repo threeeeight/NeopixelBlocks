@@ -7,6 +7,7 @@ import "blockly/blocks";
 import {
   Circle,
   Close,
+  Home,
   MapOutlined,
   PlayArrow,
   PlayCircleOutline,
@@ -750,6 +751,14 @@ const BlocklyEditor = () => {
         sx={{ minWidth: 0, px: isMobile ? 1 : 1.5, py: 1 }}
       >
         <Box display="flex" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
+          <Tooltip title={t("tooltip_home")}>
+            <IconButton
+              aria-label={t("tooltip_home")}
+              onClick={() => useAppStore.getState().setShowLanding(true)}
+            >
+              <Home />
+            </IconButton>
+          </Tooltip>
           {!isRunning && (
             <Tooltip title={t("tooltip_simulate")}>
               {isMobile ? (
